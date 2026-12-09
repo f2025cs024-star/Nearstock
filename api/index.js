@@ -498,7 +498,63 @@ class Market {
   }
 }
 
+const REDIS_KEY = 'nearstock:delta:v1';
+
+function getRedisConfig() {
+  const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').trim().replace(/\/+$/, '');
+  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '').trim();
+  return url && token ? {url, token} : null;
+}
+
+async function redisCommand(command) {
+  const cfg = getRedisConfig();
+  if (!cfg) return null;
+  const res = await fetch(cfg.url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${cfg.token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(command),
+  });
+  if (!res.ok) throw new Error(`Storage error (${res.status})`);
+  const payload = await res.json();
+  if (payload.error) throw new Error(payload.error);
+  return payload.result;
+}
+
+function emptyDelta() {
+  return {shops: {}, products: {}, listings: {}, deleted: {}};
+}
+
+async function loadRemoteDelta() {
+  if (!getRedisConfig()) return null;
+  try {
+    const raw = await redisCommand(['GET', REDIS_KEY]);
+    if (!raw) return emptyDelta();
+    const parsed = JSON.parse(raw);
+    return {
+      shops: parsed.shops && typeof parsed.shops === 'object' ? parsed.shops : {},
+      products: parsed.products && typeof parsed.products === 'object' ? parsed.products : {},
+      listings: parsed.listings && typeof parsed.listings === 'object' ? parsed.listings : {},
+      deleted: parsed.deleted && typeof parsed.deleted === 'object' ? parsed.deleted : {},
+    };
+  } catch (err) {
+    console.error('Failed to read remote NearStock state:', err);
+    return null;
+  }
+}
+
+async function saveRemoteDelta(delta) {
+  if (!getRedisConfig()) return false;
+  await redisCommand(['SET', REDIS_KEY, JSON.stringify(delta)]);
+  return true;
+}
+
 let cachedMarket = null;
+let cachedDeltaRaw = '';
+let localDelta = emptyDelta();
+
 function resolveDataDir() {
   const candidates = [
     path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'lahore'),
@@ -510,9 +566,71 @@ function resolveDataDir() {
   return candidates[1];
 }
 
-function getMarket() {
+function applyDeltaToMarket(market, delta) {
+  for (const prod of Object.values(delta.products || {})) {
+    if (!market.products.has(prod.id)) {
+      const clean = {
+        id: Number(prod.id),
+        name: String(prod.name),
+        category: String(prod.category),
+        keywords: Array.isArray(prod.keywords) ? prod.keywords : [],
+      };
+      market.products.set(clean.id, clean);
+      market.productNames.set(normalized(clean.name), clean.id);
+      market.indexProduct(clean);
+    }
+  }
+  for (const shop of Object.values(delta.shops || {})) {
+    const clean = {
+      id: Number(shop.id),
+      node: Number(shop.node),
+      name: String(shop.name),
+      owner: String(shop.owner),
+      phone: String(shop.phone),
+      category: String(shop.category),
+    };
+    market.shops.set(clean.id, clean);
+  }
+  for (const key of Object.keys(delta.deleted || {})) {
+    const [shopStr, prodStr] = key.split(':');
+    const shopId = Number(shopStr);
+    const prodId = Number(prodStr);
+    market.byProduct.get(prodId)?.delete(shopId);
+  }
+  for (const listing of Object.values(delta.listings || {})) {
+    const prodId = Number(listing.product);
+    const shopId = Number(listing.shop);
+    if (!market.products.has(prodId) || !market.shops.has(shopId)) continue;
+    if (!market.byProduct.has(prodId)) market.byProduct.set(prodId, new Map());
+    market.byProduct.get(prodId).set(shopId, {
+      product: prodId,
+      shop: shopId,
+      quantity: listing.quantity === null ? null : Number(listing.quantity),
+      price: Number(listing.price),
+      updated: listing.updated || null,
+    });
+  }
+}
+
+async function getMarket(forceSync = false) {
+  const hasRedis = Boolean(getRedisConfig());
+  if (hasRedis) {
+    const remote = await loadRemoteDelta();
+    if (remote) {
+      const serialized = JSON.stringify(remote);
+      if (!cachedMarket || forceSync || serialized !== cachedDeltaRaw) {
+        const fresh = new Market(resolveDataDir());
+        applyDeltaToMarket(fresh, remote);
+        cachedMarket = fresh;
+        localDelta = remote;
+        cachedDeltaRaw = serialized;
+      }
+      return cachedMarket;
+    }
+  }
   if (!cachedMarket) {
     cachedMarket = new Market(resolveDataDir());
+    applyDeltaToMarket(cachedMarket, localDelta);
   }
   return cachedMarket;
 }
@@ -585,13 +703,14 @@ export async function GET(request) {
       });
     }
 
-    const market = getMarket();
+    const market = await getMarket();
 
     if (route === 'bootstrap') {
       return jsonResponse({
         neighborhood: market.area.name,
         defaultNode: market.area.defaultNode,
         mapStyle: market.area.mapStyle,
+        persistent: Boolean(getRedisConfig()),
         nodes: [...market.nodes.values()],
         roads: market.roads,
         shops: [...market.shops.values()].map(({owner, ...rest}) => rest),
@@ -647,7 +766,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const market = getMarket();
+    const market = await getMarket(true);
     const url = new URL(request.url);
     const route = resolveRoute(url);
     const data = await request.json();
@@ -665,6 +784,9 @@ export async function POST(request) {
       if (id === 0) id = market.shops.size ? Math.max(...market.shops.keys()) + 1 : 1;
       const shop = {id, node, name, owner, phone, category};
       market.shops.set(id, shop);
+      localDelta.shops[String(id)] = shop;
+      await saveRemoteDelta(localDelta);
+      cachedDeltaRaw = JSON.stringify(localDelta);
       return jsonResponse(shop);
     }
 
@@ -687,6 +809,7 @@ export async function POST(request) {
           market.products.set(productId, product);
           market.productNames.set(key, productId);
           market.indexProduct(product);
+          localDelta.products[String(productId)] = product;
         }
       } else if (!market.products.has(productId)) {
         throw new Error('Product not found.');
@@ -701,6 +824,11 @@ export async function POST(request) {
         updated: quantity === null ? null : new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
       };
       market.byProduct.get(productId).set(shopId, listing);
+      const key = `${shopId}:${productId}`;
+      delete localDelta.deleted[key];
+      localDelta.listings[key] = listing;
+      await saveRemoteDelta(localDelta);
+      cachedDeltaRaw = JSON.stringify(localDelta);
       return jsonResponse(listing);
     }
 
@@ -712,7 +840,7 @@ export async function POST(request) {
 
 export async function DELETE(request) {
   try {
-    const market = getMarket();
+    const market = await getMarket(true);
     const url = new URL(request.url);
     const route = resolveRoute(url);
     if (route === 'inventory') {
@@ -722,6 +850,11 @@ export async function DELETE(request) {
       const map = market.byProduct.get(productId);
       if (!map || !map.has(shopId)) throw new Error('This inventory listing no longer exists.');
       map.delete(shopId);
+      const key = `${shopId}:${productId}`;
+      delete localDelta.listings[key];
+      localDelta.deleted[key] = true;
+      await saveRemoteDelta(localDelta);
+      cachedDeltaRaw = JSON.stringify(localDelta);
       return jsonResponse({removed: true});
     }
     return jsonResponse({error: 'Not found.'}, 404);

@@ -259,14 +259,15 @@ function loadLeaflet() {
   if (window.L) return Promise.resolve(window.L);
   if (leafletPromise) return leafletPromise;
   const cdns = [
-    ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'],
     ['https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css', 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'],
+    ['https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css', 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'],
+    ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'],
   ];
   leafletPromise = (async () => {
     for (const [css, js] of cdns) {
       try {
         await injectStylesheet(css);
-        await injectScript(js, 6500);
+        await injectScript(js, 4000);
         if (window.L) return window.L;
       } catch {}
     }
@@ -547,19 +548,36 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
     zoomControl: false,
     scrollWheelZoom: !options.hero,
     attributionControl: false,
+    inertia: true,
+    inertiaDeceleration: 2400,
+    inertiaMaxSpeed: 1800,
+    wheelDebounceTime: 25,
+    wheelPxPerZoomLevel: 90,
+    zoomSnap: 0.25,
+    zoomDelta: 0.5,
   });
 
   if (typeof options.onMapPick === 'function') {
     map.on('click', event => options.onMapPick({lat: event.latlng.lat, lng: event.latlng.lng}));
   }
 
+  let tileErrors = 0;
+  let usingBackupTiles = false;
   const streetLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    attribution: '&copy; OpenStreetMap contributors',
+    keepBuffer: 4,
+    updateWhenIdle: false,
+  });
+  streetLayer.on('tileerror', () => {
+    tileErrors++;
+    if (tileErrors >= 4 && !usingBackupTiles) {
+      usingBackupTiles = true;
+      streetLayer.setUrl('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png');
+    }
   });
   const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19,
-    attribution: 'Tiles &copy; Esri',
+    keepBuffer: 4,
   });
 
   let satellite = false;

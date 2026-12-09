@@ -250,12 +250,13 @@ export function animateSellerItems(root) {
   if (!g || !root || !window.ScrollTrigger) return;
   const items = root.querySelectorAll('.inv-card, .seller-table tbody tr');
   if (!items.length) return;
-  g.set(items, {y: 18, opacity: 0});
+  g.set(items, {y: 10, opacity: 0});
   window.ScrollTrigger.batch(items, {
-    start: 'top 92%',
+    start: 'top 97%',
     once: true,
     onEnter: batch => g.to(batch, {
-      y: 0, opacity: 1, duration: 0.42, stagger: 0.035, ease: 'power3.out', clearProps: 'transform,opacity',
+      y: 0, opacity: 1, duration: 0.3, stagger: 0.02, ease: 'power2.out',
+      overwrite: 'auto', clearProps: 'transform,opacity',
     }),
   });
 }
