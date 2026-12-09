@@ -548,9 +548,18 @@ class Market {
 const REDIS_KEY = 'nearstock:delta:v1';
 
 function getRedisConfig() {
-  const url = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').trim().replace(/\/+$/, '');
-  const token = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '').trim();
-  return url && token ? {url, token} : null;
+  const directUrl = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').trim();
+  const directToken = (process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '').trim();
+  if (directUrl && directToken) return {url: directUrl.replace(/\/+$/, ''), token: directToken};
+  for (const [key, val] of Object.entries(process.env)) {
+    if (!val) continue;
+    if (key.endsWith('_REST_API_URL') || key.endsWith('_REST_URL')) {
+      const tokenKey = key.replace(/_URL$/, '_TOKEN');
+      const token = (process.env[tokenKey] || '').trim();
+      if (token) return {url: val.trim().replace(/\/+$/, ''), token};
+    }
+  }
+  return null;
 }
 
 async function redisCommand(command) {
