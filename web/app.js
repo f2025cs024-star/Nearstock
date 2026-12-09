@@ -31,6 +31,8 @@ const buyer = {
 };
 const seller = {
   shop: null,
+  lobbyQuery: '',
+  lobbyArea: '',
   query: '',
   status: '',
   category: '',
@@ -39,6 +41,22 @@ const seller = {
   data: null,
   revision: 0,
 };
+
+function getMyShopIds() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('nearstock-my-shops') || '[]');
+    return Array.isArray(raw) ? raw.map(Number).filter(Number.isFinite) : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberMyShop(id) {
+  const clean = Number(id);
+  if (!Number.isFinite(clean)) return;
+  const list = [clean, ...getMyShopIds().filter(x => x !== clean)].slice(0, 10);
+  try { localStorage.setItem('nearstock-my-shops', JSON.stringify(list)); } catch {}
+}
 
 const popular = [
   ['AA Batteries', 'BatteryMedium'],
@@ -1262,19 +1280,136 @@ function renderInventory() {
   animateSellerItems(container);
 }
 
+function renderSellerLobby() {
+  const myIds = new Set(getMyShopIds());
+  const allAreas = [...new Set(data.nodes.map(n => n.area).filter(Boolean))].sort();
+  const q = normalize(seller.lobbyQuery);
+  const filteredShops = data.shops.filter(shop => {
+    const node = locationNode(shop.node);
+    const matchesArea = !seller.lobbyArea || node?.area === seller.lobbyArea;
+    const matchesQ = !q || normalize(`${shop.name} ${shop.category} ${node?.name || ''} ${node?.area || ''}`).includes(q);
+    return matchesArea && matchesQ;
+  });
+
+  const myShops = data.shops.filter(s => myIds.has(s.id));
+  const storeCardHtml = (shop, isMine = false) => {
+    const node = locationNode(shop.node);
+    return `<button type="button" class="store-dir-card ${isMine ? 'is-mine' : ''}" data-open-shop="${shop.id}">
+      <div class="store-dir-top">
+        ${tile('Store')}
+        <span class="badge ${isMine ? 'in' : 'unknown'}">${isMine ? 'Your store' : safe(shop.category)}</span>
+      </div>
+      <div>
+        <h3>${safe(shop.name)}</h3>
+        <p class="store-dir-loc">${icon('MapPin')} ${safe(node ? `${node.name}, ${node.area}` : 'Lahore')}</p>
+      </div>
+      <div class="store-dir-foot">
+        <span>Manage inventory</span>
+        ${icon('ArrowRight')}
+      </div>
+    </button>`;
+  };
+
+  app.innerHTML = `<div class="container seller-studio">
+    <section class="seller-lobby-hero">
+      <div>
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Seller Hub · ${data.shops.length} registered stores</p>
+        <h1>Manage your store or register a new shop</h1>
+        <p>Publish live shelf stock, set your own prices, and let buyers within 500 m discover your store on the map.</p>
+      </div>
+      <div class="lobby-actions">
+        <button type="button" class="primary" id="lobby-register-shop">${icon('Plus')} Register your shop</button>
+        <a class="secondary" href="#buyer">${icon('Map')} Preview Buyer Map</a>
+      </div>
+    </section>
+
+    ${myShops.length ? `<section aria-labelledby="my-shops-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="my-shops-heading">Your stores</h2>
+          <p>Quickly jump back into stores you registered or recently managed.</p>
+        </div>
+      </div>
+      <div class="store-dir-grid">
+        ${myShops.map(s => storeCardHtml(s, true)).join('')}
+      </div>
+    </section>` : ''}
+
+    <section aria-labelledby="dir-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="dir-heading">Browse local stores</h2>
+          <p>Select any neighborhood store below to inspect or manage its live inventory.</p>
+        </div>
+      </div>
+
+      <div class="lobby-toolbar">
+        <div class="lobby-filters">
+          <div class="input-wrap">${icon('Search')}
+            <input id="lobby-search" type="search" placeholder="Search store name, area, or category…" value="${safe(seller.lobbyQuery)}" aria-label="Search stores">
+          </div>
+          <div class="input-wrap">${icon('MapPin')}
+            <select id="lobby-area" aria-label="Filter stores by Lahore area">
+              <option value="">All ${allAreas.length} Lahore areas</option>
+              ${allAreas.map(area => `<option value="${safe(area)}" ${seller.lobbyArea === area ? 'selected' : ''}>${safe(area)}</option>`).join('')}
+            </select>
+            <span class="select-chevron">${icon('ChevronDown')}</span>
+          </div>
+        </div>
+        <span class="lobby-count" id="lobby-count">Showing ${filteredShops.length} of ${data.shops.length} stores</span>
+      </div>
+
+      <div class="store-dir-grid" id="store-dir-grid" style="margin-top:14px">
+        ${filteredShops.length
+          ? filteredShops.slice(0, 36).map(s => storeCardHtml(s, myIds.has(s.id))).join('')
+          : `<div class="empty-state" style="grid-column:1/-1">${tile('Store')}<h3>No matching stores</h3><p>Try another area or register your own shop above.</p></div>`}
+      </div>
+      ${filteredShops.length > 36 ? `<p style="text-align:center;margin-top:14px;font-size:12.5px;color:var(--muted)">Showing first 36 stores — filter by area or search above to find a specific store.</p>` : ''}
+    </section>
+  </div>`;
+
+  document.querySelector('#lobby-register-shop').addEventListener('click', () => openShop());
+  app.querySelectorAll('[data-open-shop]').forEach(btn => btn.addEventListener('click', () => {
+    const id = Number(btn.dataset.openShop);
+    seller.query = '';
+    seller.status = '';
+    seller.category = '';
+    loadSeller(id, navigation);
+  }));
+  document.querySelector('#lobby-search').addEventListener('input', event => {
+    seller.lobbyQuery = event.target.value;
+    renderSellerLobby();
+    const el = document.querySelector('#lobby-search');
+    if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+  });
+  document.querySelector('#lobby-area').addEventListener('change', event => {
+    seller.lobbyArea = event.target.value;
+    renderSellerLobby();
+  });
+}
+
 function renderSeller(skipHeroAnim = false) {
   const inventory = seller.data;
   const rows = inventory?.rows ?? [];
   const shop = inventory?.shop;
+  if (!shop) { renderSellerLobby(); return; }
 
   const totalCount = rows.length;
   const inStockCount = rows.filter(r => (r.listing.quantity || 0) > 0).length;
   const lowCount = rows.filter(r => statusOf(r.listing.quantity) === 'low').length;
-  const outCount = rows.filter(r => r.listing.quantity === 0).length;
+  const outRows = rows.filter(r => r.listing.quantity === 0);
+  const outCount = outRows.length;
   const unknownCount = rows.filter(r => r.listing.quantity === null).length;
   const alertCount = lowCount + outCount;
   const healthPct = totalCount ? Math.round((inStockCount / totalCount) * 100) : 0;
   const totalValuePKR = Math.round(rows.reduce((sum, r) => sum + ((r.listing.quantity || 0) * r.listing.price) / 100, 0));
+
+  const listedProductIds = new Set(rows.map(r => r.product.id));
+  const priorityNames = ['Milk', 'Bread', 'Eggs', 'Soap', 'Onion', 'Potato', 'Tomato', 'Rice', 'Cooking Oil', 'AA Batteries', 'Paracetamol', 'Shampoo', 'Toothpaste', 'Sugar'];
+  const missingSuggestions = [
+    ...priorityNames.map(name => data.products.find(p => p.name === name)).filter(Boolean),
+    ...data.products,
+  ].filter((p, idx, arr) => !listedProductIds.has(p.id) && arr.findIndex(x => x.id === p.id) === idx).slice(0, 6);
 
   const catCounts = new Map();
   for (const r of rows) {
@@ -1290,18 +1425,19 @@ function renderSeller(skipHeroAnim = false) {
   app.innerHTML = `<div class="container seller-studio">
     <section class="seller-hero">
       <div class="seller-hero-main">
-        <p class="eyebrow"><span class="eyebrow-dot"></span> ${shop ? 'Live on NearStock Map' : 'Seller Hub'}</p>
-        <h1>${shop ? safe(shop.name) : 'Manage your neighborhood shop'}</h1>
-        ${shop ? `<div class="seller-meta-row">
+        <button type="button" class="secondary back-stores-btn" id="back-to-lobby">${icon('ArrowLeft')} All stores</button>
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Live on NearStock Map</p>
+        <h1>${safe(shop.name)}</h1>
+        <div class="seller-meta-row">
           <span class="meta-pill">${icon('MapPin')} ${safe(locationLabel(shop.node))}</span>
           <span class="meta-pill">${icon('Tag')} ${safe(shop.category)}</span>
           <span class="meta-pill">${icon('User')} ${safe(shop.owner)}</span>
           ${shop.phone && /[1-9]/.test(shop.phone) ? `<span class="meta-pill">${icon('Phone')} ${safe(shop.phone)}</span>` : ''}
-        </div>` : '<p style="margin-top:8px;color:var(--muted);font-size:14px">Register a shop to publish real-time inventory to nearby buyers.</p>'}
+        </div>
         <div class="seller-hero-actions">
-          ${shop ? `<button type="button" class="primary" id="hero-add-listing">${icon('Plus')} Add product</button>` : ''}
-          ${shop ? `<button type="button" class="secondary" id="view-on-map">${icon('Map')} View on Buyer Map</button>` : ''}
-          ${shop ? `<button type="button" class="secondary" id="edit-shop">${icon('Pencil')} Shop details</button>` : ''}
+          <button type="button" class="primary" id="hero-add-listing">${icon('Plus')} Add product</button>
+          <button type="button" class="secondary" id="view-on-map">${icon('Map')} View on Buyer Map</button>
+          <button type="button" class="secondary" id="edit-shop">${icon('Pencil')} Shop details</button>
           <button type="button" class="secondary" id="register-shop">${icon('Store')} Register new shop</button>
         </div>
       </div>
@@ -1312,6 +1448,20 @@ function renderSeller(skipHeroAnim = false) {
         <p class="switcher-note">Manage any of the <strong>${data.shops.length}</strong> registered Lahore stores. Stock changes reflect live in buyer searches immediately.</p>
       </div>
     </section>
+
+    ${outCount > 0 ? `<section class="restock-banner" aria-label="Out of stock alert">
+      <div class="restock-banner-copy">
+        ${tile('PackageX')}
+        <div>
+          <strong>${outCount} ${outCount === 1 ? 'item is' : 'items are'} currently out of stock</strong>
+          <small>Buyers within 500 m are being routed to neighboring stores until restocked.</small>
+        </div>
+      </div>
+      <div class="restock-banner-actions">
+        <button type="button" class="secondary" id="banner-show-out">View sold out</button>
+        <button type="button" class="primary" id="banner-restock-all">${icon('RefreshCw')} Restock all (+10)</button>
+      </div>
+    </section>` : ''}
 
     <section class="seller-kpis" aria-label="Store performance metrics">
       <button type="button" class="seller-kpi is-clickable" data-kpi-status="">
@@ -1375,6 +1525,25 @@ function renderSeller(skipHeroAnim = false) {
             <div class="cat-bar-top"><span>${safe(cat)}</span><span>${count} items</span></div>
             <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${Math.round((count / maxCat) * 100)}%"></div></div>
           </button>`).join('')}
+      </div>
+    </section>` : ''}
+
+    ${missingSuggestions.length ? `<section class="suggested-panel" aria-label="Suggested products to add">
+      <div class="breakdown-head" style="margin-bottom:0">
+        <div>
+          <h2>Suggested high-demand items to stock</h2>
+          <p>Popular daily products missing from this store — add any item to your shelf in 1 click.</p>
+        </div>
+      </div>
+      <div class="suggested-grid">
+        ${missingSuggestions.map(p => `
+          <div class="suggest-prod-card">
+            <div>
+              <strong>${safe(p.name)}</strong>
+              <small>${safe(p.category)}</small>
+            </div>
+            <button type="button" class="restock-btn" data-quick-add="${p.id}">+ Add</button>
+          </div>`).join('')}
       </div>
     </section>` : ''}
 
@@ -1476,6 +1645,55 @@ function renderSeller(skipHeroAnim = false) {
     seller.category = '';
     renderSeller(true);
   });
+
+  document.querySelector('#back-to-lobby')?.addEventListener('click', () => {
+    seller.shop = null;
+    seller.data = null;
+    renderSellerLobby();
+  });
+  document.querySelector('#banner-show-out')?.addEventListener('click', () => applyStatus('out'));
+  document.querySelector('#banner-restock-all')?.addEventListener('click', async event => {
+    const btn = event.currentTarget;
+    btn.disabled = true;
+    try {
+      for (const row of outRows) {
+        await write('inventory', {
+          shop: seller.shop,
+          product: row.product.id,
+          name: row.product.name,
+          category: row.product.category,
+          quantity: 10,
+          price: row.listing.price,
+        });
+      }
+      await loadSeller(seller.shop, navigation, true);
+      notify(`Restocked ${outRows.length} sold-out items (+10 each).`);
+    } catch (error) {
+      notify(error.message);
+      btn.disabled = false;
+    }
+  });
+  app.querySelectorAll('[data-quick-add]').forEach(btn => btn.addEventListener('click', async () => {
+    const pid = Number(btn.dataset.quickAdd);
+    const prod = data.products.find(p => p.id === pid);
+    if (!prod) return;
+    btn.disabled = true;
+    try {
+      await write('inventory', {
+        shop: seller.shop,
+        product: prod.id,
+        name: prod.name,
+        category: prod.category,
+        quantity: 12,
+        price: 25000,
+      });
+      await loadSeller(seller.shop, navigation, true);
+      notify(`${prod.name} added to your shelf (12 in stock · Rs 250). Click Edit anytime to adjust price.`);
+    } catch (error) {
+      notify(error.message);
+      btn.disabled = false;
+    }
+  }));
 
   renderInventory();
   if (!skipHeroAnim) animateSellerScroll(app);
@@ -1605,6 +1823,7 @@ function openShop(shop) {
         category: values.get('shop-category'),
       });
       data = await api('bootstrap');
+      rememberMyShop(saved.id);
       return saved.id;
     }, shop ? 'Shop details saved.' : 'Shop registered.');
 
@@ -1779,8 +1998,12 @@ function renderRoute(focus = false) {
   if (role === 'buyer') {
     renderBuyer(navigation);
   } else if (role === 'seller') {
-    app.innerHTML = '<div class="container"><p class="loading" role="status">Loading shop inventory…</p></div>';
-    loadSeller(seller.shop ?? data.shops[0]?.id, navigation);
+    if (seller.shop) {
+      app.innerHTML = '<div class="container"><p class="loading" role="status">Loading shop inventory…</p></div>';
+      loadSeller(seller.shop, navigation);
+    } else {
+      renderSellerLobby();
+    }
   } else {
     renderHome(navigation);
   }
