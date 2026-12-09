@@ -8,24 +8,18 @@
   <meta name="description" content="Find milk, groceries, fresh produce, soap, medicines, and household essentials in stock at nearby shops across 34 Lahore neighborhoods within 500 m, with accurate street directions.">
   <meta name="keywords" content="NearStock, Lahore nearby shops, local stock finder Lahore, grocery store near me Lahore, Gulberg Liberty Market shops, Johar Town stores, DHA Lahore shops, neighborhood inventory">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
-  <link rel="canonical" href="https://nearstock.vercel.app/">
-  <!-- Paste your Google Search Console verification tag below once generated -->
-  <!-- <meta name="google-site-verification" content="YOUR_VERIFICATION_CODE"> -->
+  <link rel="canonical" id="canonical-link" href="/">
 
   <!-- Open Graph / Social Sharing -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="NearStock">
   <meta property="og:title" content="NearStock Lahore — Find Live Stock at Nearby Shops">
   <meta property="og:description" content="Check live product availability within 500 m across 34 Lahore areas and follow real street directions to the closest stocked shop.">
-  <meta property="og:url" content="https://nearstock.vercel.app/">
-  <meta property="og:image" content="https://nearstock.vercel.app/favicon.png">
-  <meta property="og:locale" content="en_PK">
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="NearStock Lahore — Find Live Stock at Nearby Shops">
   <meta name="twitter:description" content="Check live product stock at nearby shops across 34 Lahore neighborhoods with accurate road distances.">
-  <meta name="twitter:image" content="https://nearstock.vercel.app/favicon.png">
 
   <link rel="icon" href="/favicon.png" type="image/png">
   <link rel="stylesheet" href="/styles.css">
@@ -36,7 +30,6 @@
     "@context": "https://schema.org",
     "@type": "WebApplication",
     "name": "NearStock",
-    "url": "https://nearstock.vercel.app/",
     "applicationCategory": "ShoppingApplication",
     "operatingSystem": "Web",
     "description": "Hyperlocal stock finder for 34 Lahore neighborhoods with real-time shop inventory, 500 m local shop reach, and live street directions.",
@@ -59,6 +52,8 @@
     window.NEARSTOCK_GOOGLE_MAPS_KEY = '';
     (function(){
       try {
+        var c = document.getElementById('canonical-link');
+        if (c) c.href = location.origin + '/';
         var t = localStorage.getItem('nearstock-theme');
         if (t === 'dark') document.documentElement.dataset.theme = 'dark';
       } catch(e){}

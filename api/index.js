@@ -540,8 +540,34 @@ function cleanText(value, label, maxLen = 100) {
 
 export async function GET(request) {
   try {
-    const market = getMarket();
     const url = new URL(request.url);
+    const proto = request.headers.get('x-forwarded-proto') || url.protocol.replace(':', '') || 'https';
+    const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || url.host;
+    const origin = `${proto}://${host}`;
+
+    if (url.pathname === '/sitemap.xml') {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${origin}/</loc>\n    <lastmod>2026-12-09</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`;
+      return new Response(xml, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/xml; charset=utf-8',
+          'Cache-Control': 'public, max-age=3600',
+        },
+      });
+    }
+
+    if (url.pathname === '/robots.txt') {
+      const txt = `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
+      return new Response(txt, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'public, max-age=3600',
+        },
+      });
+    }
+
+    const market = getMarket();
     const route = url.pathname.replace(/^\/api\/?/, '');
 
     if (route === 'bootstrap') {
