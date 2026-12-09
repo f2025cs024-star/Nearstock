@@ -1,6 +1,7 @@
-# Highlight the core C++17 DSA implementation (src/) in GitHub's Languages bar
-# without changing any website or deployment behavior.
+# Highlight the core C++17 DSA implementation (src/) as the primary language
+# in GitHub's Languages bar without changing any website or deployment behavior.
 third_party/** linguist-vendored
-web/*.js linguist-vendored
-web/*.css linguist-vendored
+web/** linguist-vendored
 api/** linguist-generated
+tools/** linguist-vendored
+tests/** linguist-vendored
