@@ -1583,6 +1583,11 @@ function renderRoute(focus = false) {
 
   const hash = location.hash.slice(1);
   const role = ['buyer', 'seller'].includes(hash) ? hash : 'home';
+  document.title = role === 'buyer'
+    ? 'Find Nearby Stock — NearStock Lahore'
+    : role === 'seller'
+      ? 'Seller Hub — NearStock Lahore'
+      : 'NearStock Lahore — Find Live Stock at Nearby Neighborhood Shops';
   document.body.classList.toggle('is-buyer-view', role === 'buyer');
   renderHeader(role);
   animatePageEnter(app);

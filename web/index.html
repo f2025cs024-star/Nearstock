@@ -4,10 +4,55 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f3ee">
-  <meta name="description" content="Find everyday essentials in stock at nearby Lahore shops with live road routing and real-time inventory.">
-  <title>NearStock · Shop closer to home</title>
+  <title>NearStock Lahore — Find Live Stock at Nearby Neighborhood Shops</title>
+  <meta name="description" content="Find milk, groceries, fresh produce, soap, medicines, and household essentials in stock at nearby shops across 34 Lahore neighborhoods within 500 m, with accurate street directions.">
+  <meta name="keywords" content="NearStock, Lahore nearby shops, local stock finder Lahore, grocery store near me Lahore, Gulberg Liberty Market shops, Johar Town stores, DHA Lahore shops, neighborhood inventory">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <link rel="canonical" href="https://nearstock.vercel.app/">
+  <!-- Paste your Google Search Console verification tag below once generated -->
+  <!-- <meta name="google-site-verification" content="YOUR_VERIFICATION_CODE"> -->
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="NearStock">
+  <meta property="og:title" content="NearStock Lahore — Find Live Stock at Nearby Shops">
+  <meta property="og:description" content="Check live product availability within 500 m across 34 Lahore areas and follow real street directions to the closest stocked shop.">
+  <meta property="og:url" content="https://nearstock.vercel.app/">
+  <meta property="og:image" content="https://nearstock.vercel.app/favicon.png">
+  <meta property="og:locale" content="en_PK">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="NearStock Lahore — Find Live Stock at Nearby Shops">
+  <meta name="twitter:description" content="Check live product stock at nearby shops across 34 Lahore neighborhoods with accurate road distances.">
+  <meta name="twitter:image" content="https://nearstock.vercel.app/favicon.png">
+
   <link rel="icon" href="/favicon.png" type="image/png">
   <link rel="stylesheet" href="/styles.css">
+
+  <!-- Structured Data (JSON-LD) for Google Search -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "NearStock",
+    "url": "https://nearstock.vercel.app/",
+    "applicationCategory": "ShoppingApplication",
+    "operatingSystem": "Web",
+    "description": "Hyperlocal stock finder for 34 Lahore neighborhoods with real-time shop inventory, 500 m local shop reach, and live street directions.",
+    "areaServed": {
+      "@type": "City",
+      "name": "Lahore",
+      "addressCountry": "PK"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "PKR"
+    }
+  }
+  </script>
+
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js" defer></script>
   <script>
@@ -34,7 +79,13 @@
     </div>
   </header>
   <main id="app" tabindex="-1">
-    <div class="container"><p role="status" class="loading">Loading your neighborhood…</p></div>
+    <div class="container">
+      <p role="status" class="loading">Loading your neighborhood…</p>
+      <noscript>
+        <h1>NearStock Lahore — Find Live Stock at Nearby Shops</h1>
+        <p>Check live shelf availability for groceries, fresh produce, dairy, personal care, household essentials, and first-aid items across 34 Lahore neighborhoods including Johar Town, Gulberg III, Model Town, DHA, Garden Town, Faisal Town, and Bahria Town.</p>
+      </noscript>
+    </div>
   </main>
   <footer class="site-footer" id="site-footer">
     <div class="container footer-inner">
