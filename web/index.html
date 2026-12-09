@@ -3,46 +3,119 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f3ee">
+  <meta name="theme-color" content="#0f6b56">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="NearStock">
   <title>NearStock Lahore — Find Live Stock at Nearby Neighborhood Shops</title>
-  <meta name="description" content="Find milk, groceries, fresh produce, soap, medicines, and household essentials in stock at nearby shops across 34 Lahore neighborhoods within 500 m, with accurate street directions.">
-  <meta name="keywords" content="NearStock, Lahore nearby shops, local stock finder Lahore, grocery store near me Lahore, Gulberg Liberty Market shops, Johar Town stores, DHA Lahore shops, neighborhood inventory">
-  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
-  <link rel="canonical" id="canonical-link" href="/">
+  <meta name="description" content="Find milk, groceries, fresh produce, soap, medicines, batteries, and 214+ daily essentials in stock at 102+ nearby shops across 34 Lahore neighborhoods within 500 m, with live street directions.">
+  <meta name="keywords" content="NearStock, NearStock Lahore, nearby shops Lahore, live stock finder Lahore, grocery store near me Lahore, general store near me Lahore, Gulberg III shops, Johar Town stores, DHA Lahore shops, Model Town shops, Bahria Town Lahore shops, local market inventory Pakistan">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="geo.region" content="PK-PB">
+  <meta name="geo.placename" content="Lahore">
+  <meta name="geo.position" content="31.5204;74.3587">
+  <meta name="ICBM" content="31.5204, 74.3587">
+  <link rel="canonical" id="canonical-link" href="https://nearstock-sigma.vercel.app/">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="preload" href="/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
 
   <!-- Open Graph / Social Sharing -->
   <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_PK">
   <meta property="og:site_name" content="NearStock">
-  <meta property="og:title" content="NearStock Lahore — Find Live Stock at Nearby Shops">
-  <meta property="og:description" content="Check live product availability within 500 m across 34 Lahore areas and follow real street directions to the closest stocked shop.">
+  <meta property="og:url" content="https://nearstock-sigma.vercel.app/">
+  <meta property="og:title" content="NearStock Lahore — Find Live Stock at Nearby Neighborhood Shops">
+  <meta property="og:description" content="Check live product availability within 500 m across 34 Lahore areas and follow accurate Google Maps street directions to the closest stocked shop.">
+  <meta property="og:image" content="https://nearstock-sigma.vercel.app/favicon.png">
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="NearStock Lahore — Find Live Stock at Nearby Shops">
-  <meta name="twitter:description" content="Check live product stock at nearby shops across 34 Lahore neighborhoods with accurate road distances.">
+  <meta name="twitter:description" content="Check live product stock at 102+ neighborhood shops across 34 Lahore areas with accurate road distances.">
+  <meta name="twitter:image" content="https://nearstock-sigma.vercel.app/favicon.png">
 
   <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/favicon.png">
   <link rel="stylesheet" href="/styles.css">
 
-  <!-- Structured Data (JSON-LD) for Google Search -->
+  <!-- Structured Data (JSON-LD Graph) for Google Search Rich Results -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "WebApplication",
-    "name": "NearStock",
-    "applicationCategory": "ShoppingApplication",
-    "operatingSystem": "Web",
-    "description": "Hyperlocal stock finder for 34 Lahore neighborhoods with real-time shop inventory, 500 m local shop reach, and live street directions.",
-    "areaServed": {
-      "@type": "City",
-      "name": "Lahore",
-      "addressCountry": "PK"
-    },
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "PKR"
-    }
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://nearstock-sigma.vercel.app/#website",
+        "name": "NearStock Lahore",
+        "alternateName": "NearStock",
+        "url": "https://nearstock-sigma.vercel.app/",
+        "description": "Hyperlocal live stock finder for 34 Lahore neighborhoods showing nearby shops, real-time shelf quantities, PKR prices, and street directions.",
+        "inLanguage": "en-PK",
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": "https://nearstock-sigma.vercel.app/?q={search_term_string}#buyer",
+          "query-input": "required name=search_term_string"
+        }
+      },
+      {
+        "@type": "WebApplication",
+        "@id": "https://nearstock-sigma.vercel.app/#app",
+        "name": "NearStock",
+        "url": "https://nearstock-sigma.vercel.app/",
+        "applicationCategory": "ShoppingApplication",
+        "operatingSystem": "Web, iOS, Android",
+        "description": "Check live stock for 214+ everyday groceries, fresh produce, dairy, personal care, household, and first-aid items at nearby neighborhood shops across 34 Lahore areas within 500 m.",
+        "areaServed": {
+          "@type": "City",
+          "name": "Lahore",
+          "addressCountry": "PK"
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "PKR"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://nearstock-sigma.vercel.app/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How do I find which nearby shop in Lahore has a product in stock?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Open NearStock, allow your location or select any of the 34 Lahore neighborhoods, and search for any daily essential such as milk, soap, onions, batteries, or medicine. NearStock instantly ranks the closest stocked shops within 500 m with live quantities, PKR prices, and Google Maps street directions."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which Lahore neighborhoods are covered by NearStock?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "NearStock covers 34 Lahore areas and 238 sub-area landmarks including Gulberg III, Johar Town, Model Town, Garden Town, DHA Phases 1–8, Bahria Town, Faisal Town, WAPDA Town, Allama Iqbal Town, Lahore Cantt, Cavalry Ground, Shadman, and Valencia Town."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can local shopkeepers register their store and update stock on NearStock?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Any local general store, superstore, pharmacy, hardware shop, or fresh produce seller in Lahore can open the Seller Hub on NearStock, pin their shop location on the map, register their store, and update live prices and shelf quantities in real time."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How accurate are the distances and directions on NearStock?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "NearStock calculates real street-level road distances matching Google Maps driving routes from your exact GPS pin or selected Lahore landmark, and lets you open turn-by-turn navigation directly in Google Maps."
+            }
+          }
+        ]
+      }
+    ]
   }
   </script>
 
@@ -138,6 +211,29 @@
             <h3>Follow accurate street routes</h3>
             <p>Engineered with a C++ AVL Tree, Linked List registry, Dijkstra road graph, and live Google Maps street routing across Lahore.</p>
           </article>
+        </div>
+      </section>
+
+      <section aria-labelledby="ssr-areas-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="ssr-areas-heading">Browse live neighborhood shops across Lahore</h2>
+            <p>Explore local general stores, superstores, fresh produce markets, pharmacies, and hardware shops in every major Lahore area.</p>
+          </div>
+        </div>
+        <div class="areas-grid">
+          <a class="area-card" href="/area/johar-town"><strong>Johar Town</strong><small>Live local shops &amp; stock</small></a>
+          <a class="area-card" href="/area/gulberg-iii"><strong>Gulberg III</strong><small>Live local shops &amp; stock</small></a>
+          <a class="area-card" href="/area/model-town"><strong>Model Town</strong><small>Live local shops &amp; stock</small></a>
+          <a class="area-card" href="/area/garden-town"><strong>Garden Town</strong><small>Live local shops &amp; stock</small></a>
+          <a class="area-card" href="/area/dha-phase-3"><strong>DHA Phase 3</strong><small>Live local shops &amp; stock</small></a>
+          <a class="area-card" href="/area/dha-phase-5"><strong>DHA Phase 5</strong><small>Live local shops &amp; stock</small></a>
+          <a class="area-card" href="/area/dha-phase-6"><strong>DHA Phase 6</strong><small>Live local shops &amp; stock</small></a>
+          <a class="area-card" href="/area/lahore-cantt"><strong>Lahore Cantt</strong><small>Live local shops &amp; stock</small></a>
+          <a class="area-card" href="/area/faisal-town"><strong>Faisal Town</strong><small>Live local shops &amp; stock</small></a>
+          <a class="area-card" href="/area/wapda-town"><strong>WAPDA Town</strong><small>Live local shops &amp; stock</small></a>
+          <a class="area-card" href="/area/allama-iqbal-town"><strong>Allama Iqbal Town</strong><small>Live local shops &amp; stock</small></a>
+          <a class="area-card" href="/area/bahria-town"><strong>Bahria Town</strong><small>Live local shops &amp; stock</small></a>
         </div>
       </section>
     </div>

@@ -732,6 +732,158 @@ function resolveRoute(url) {
   return url.pathname.replace(/^\/api\/?/, '').replace(/^\/+/, '');
 }
 
+function slugifyArea(name) {
+  return String(name ?? '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch =>
+    ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[ch]);
+}
+
+function getAllAreas(market) {
+  const seen = new Map();
+  for (const node of market.nodes.values()) {
+    if (!node.area) continue;
+    const slug = slugifyArea(node.area);
+    if (!seen.has(slug)) seen.set(slug, node.area);
+  }
+  return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+}
+
+function renderAreaSeoPage(origin, market, slug) {
+  const areas = getAllAreas(market);
+  const found = areas.find(([s]) => s === slug);
+  if (!found) return null;
+  const [, areaName] = found;
+  const canonical = `${origin}/area/${slug}`;
+  const areaNodes = [...market.nodes.values()].filter(n => n.area === areaName);
+  const areaNodeIds = new Set(areaNodes.map(n => n.id));
+  const areaShops = market.shopRegistry.toArray().filter(s => areaNodeIds.has(s.node));
+  const popularItems = ['Milk', 'Bread', 'Eggs', 'Soap', 'Onion', 'Potato', 'Tomato', 'Rice', 'Flour', 'Cooking Oil', 'AA Batteries', 'Paracetamol'];
+  const otherAreas = areas.filter(([s]) => s !== slug).slice(0, 12);
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'NearStock Lahore', item: `${origin}/` },
+          { '@type': 'ListItem', position: 2, name: `${areaName}, Lahore`, item: canonical },
+        ],
+      },
+      {
+        '@type': 'ItemList',
+        name: `Local Shops in ${areaName}, Lahore`,
+        numberOfItems: areaShops.length,
+        itemListElement: areaShops.map((shop, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          item: {
+            '@type': 'LocalBusiness',
+            name: shop.name,
+            address: {
+              '@type': 'PostalAddress',
+              streetAddress: shop.address,
+              addressLocality: 'Lahore',
+              addressRegion: 'Punjab',
+              addressCountry: 'PK',
+            },
+          },
+        })),
+      },
+    ],
+  };
+
+  const title = `Live Shop Stock in ${areaName}, Lahore — NearStock`;
+  const desc = `Check live grocery, fresh produce, dairy, soap, medicine, and household stock at ${areaShops.length} nearby neighborhood shops in ${areaName}, Lahore within 500 m with accurate Google Maps directions.`;
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>${escapeHtml(title)}</title>
+  <meta name="description" content="${escapeHtml(desc)}">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="${escapeHtml(canonical)}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="NearStock">
+  <meta property="og:url" content="${escapeHtml(canonical)}">
+  <meta property="og:title" content="${escapeHtml(title)}">
+  <meta property="og:description" content="${escapeHtml(desc)}">
+  <meta property="og:image" content="${escapeHtml(origin)}/favicon.png">
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/"><span>NearStock<span class="brand-dot">.</span></span></a>
+      <nav class="header-nav" aria-label="Primary navigation">
+        <a class="nav-link" href="/"><span>Home</span></a>
+        <a class="nav-link active" href="/?area=${encodeURIComponent(areaName)}#buyer"><span>Find Stock</span></a>
+        <a class="nav-link" href="/#seller"><span>Seller Hub</span></a>
+      </nav>
+    </div>
+  </header>
+  <main class="container landing" style="padding-top:28px;padding-bottom:48px">
+    <section>
+      <p class="eyebrow"><span class="eyebrow-dot"></span> ${escapeHtml(areaName)}, Lahore · ${areaShops.length} Verified Local Shops</p>
+      <h1 style="margin-top:14px;font-size:clamp(30px,4.5vw,48px);line-height:1.08;letter-spacing:-0.04em">Live shop stock in ${escapeHtml(areaName)}, Lahore</h1>
+      <p class="hero-lead" style="max-width:680px;margin-top:12px">${escapeHtml(desc)}</p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:18px">
+        <a class="primary" href="/?area=${encodeURIComponent(areaName)}#buyer">Open live ${escapeHtml(areaName)} map</a>
+        <a class="secondary" href="/#seller">Register your shop in ${escapeHtml(areaName)}</a>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head"><div><h2>Popular essentials in ${escapeHtml(areaName)}</h2><p>Tap any item to check live quantities and PKR prices at nearby ${escapeHtml(areaName)} stores.</p></div></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        ${popularItems.map(item => `<a class="chip" href="/?area=${encodeURIComponent(areaName)}&amp;q=${encodeURIComponent(item)}#buyer">${escapeHtml(item)} in ${escapeHtml(areaName)}</a>`).join('')}
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head"><div><h2>Neighborhood stores in ${escapeHtml(areaName)}</h2><p>Local general stores, superstores, and fresh markets mapped on real streets.</p></div></div>
+      <div class="categories-grid">
+        ${areaShops.map(shop => `
+          <article class="category-card">
+            <strong>${escapeHtml(shop.name)}</strong>
+            <small>${escapeHtml(shop.address)}</small>
+            <div style="margin-top:8px"><a class="text-button" href="/?area=${encodeURIComponent(areaName)}#buyer">Check live stock &amp; directions →</a></div>
+          </article>`).join('')}
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head"><div><h2>Mapped blocks &amp; landmarks in ${escapeHtml(areaName)}</h2><p>Pin any sub-area below for street-accurate distances within 500 m.</p></div></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        ${areaNodes.map(n => `<a class="chip" href="/?area=${encodeURIComponent(areaName)}#buyer">${escapeHtml(n.name)}</a>`).join('')}
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head"><div><h2>Explore more Lahore neighborhoods</h2></div></div>
+      <div class="areas-grid">
+        ${otherAreas.map(([s, name]) => `<a class="area-card" href="/area/${escapeHtml(s)}"><strong>${escapeHtml(name)}</strong><small>Live local shops in Lahore</small></a>`).join('')}
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>NearStock Lahore · Live Google Maps routing &amp; neighborhood stock</span>
+      <a href="/">Back to NearStock Home</a>
+    </div>
+  </footer>
+</body>
+</html>`;
+}
+
 export async function GET(request) {
   try {
     const url = new URL(request.url);
@@ -739,17 +891,6 @@ export async function GET(request) {
     const proto = request.headers.get('x-forwarded-proto') || url.protocol.replace(':', '') || 'https';
     const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || url.host;
     const origin = `${proto}://${host}`;
-
-    if (route === 'sitemap.xml' || url.pathname === '/sitemap.xml') {
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${origin}/</loc>\n    <lastmod>2026-12-09</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`;
-      return new Response(xml, {
-        status: 200,
-        headers: {
-          'Content-Type': 'application/xml; charset=utf-8',
-          'Cache-Control': 'public, max-age=3600',
-        },
-      });
-    }
 
     if (route === 'robots.txt' || url.pathname === '/robots.txt') {
       const txt = `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
@@ -763,6 +904,40 @@ export async function GET(request) {
     }
 
     const market = await getMarket();
+
+    if (route === 'sitemap.xml' || url.pathname === '/sitemap.xml') {
+      const today = new Date().toISOString().slice(0, 10);
+      const areas = getAllAreas(market);
+      const urls = [
+        `  <url>\n    <loc>${origin}/</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>`,
+        ...areas.map(([slug]) =>
+          `  <url>\n    <loc>${origin}/area/${slug}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>0.85</priority>\n  </url>`
+        ),
+      ].join('\n');
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+      return new Response(xml, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/xml; charset=utf-8',
+          'Cache-Control': 'public, max-age=3600',
+        },
+      });
+    }
+
+    if (route.startsWith('area/')) {
+      const slug = route.slice('area/'.length).replace(/\/+$/, '');
+      const html = renderAreaSeoPage(origin, market, slug);
+      if (!html) {
+        return new Response('Area not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      }
+      return new Response(html, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+        },
+      });
+    }
 
     if (route === 'bootstrap') {
       return jsonResponse({

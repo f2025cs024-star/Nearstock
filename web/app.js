@@ -2067,9 +2067,23 @@ async function startApp() {
   try {
     data = await api('bootstrap');
     buyer.start = data.defaultNode;
+    const params = new URLSearchParams(location.search);
+    const areaParam = params.get('area');
+    const qParam = params.get('q');
+    if (areaParam) {
+      const target = normalize(areaParam);
+      const matchedNode = data.nodes.find(n => normalize(n.area) === target)
+        || data.nodes.find(n => normalize(n.name).includes(target));
+      if (matchedNode) buyer.start = matchedNode.id;
+    }
+    if (qParam && qParam.trim()) {
+      buyer.term = qParam.trim();
+      buyer.product = null;
+      if (!location.hash || location.hash === '#home') location.hash = '#buyer';
+    }
     document.querySelector('#footer-area').textContent = `${data.neighborhood} · ${data.shops.length} local shops`;
     renderRoute();
-    autoDetectCurrentLocation();
+    if (!areaParam) autoDetectCurrentLocation();
   } catch (error) {
     // Keep pre-rendered landing content visible instead of wiping the page with an error (avoids Soft 404).
     const hash = location.hash.slice(1);
