@@ -566,10 +566,20 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
     map.on('click', event => options.onMapPick({lat: event.latlng.lat, lng: event.latlng.lng}));
   }
 
-  // Smooth two-finger horizontal trackpad panning (while keeping wheel zoom & click-drag)
+  // Smooth 2D trackpad panning (up/down/left/right) while keeping pinch-zoom & mouse-wheel zoom
+  let isFullscreen = false;
+  let lastTrackpadAt = 0;
   mapEl.addEventListener('wheel', event => {
-    if (event.ctrlKey) return;
-    if (Math.abs(event.deltaX) > Math.abs(event.deltaY) && Math.abs(event.deltaX) > 1) {
+    if (options.hero && !isFullscreen) return; // allow normal page scroll over embedded Home map
+    if (event.ctrlKey) return; // trackpad pinch-to-zoom or Ctrl+wheel -> let Leaflet zoom
+    const now = performance.now();
+    const absX = Math.abs(event.deltaX);
+    const absY = Math.abs(event.deltaY);
+    const looksLikeMouseWheel = event.deltaMode !== 0
+      || (absX === 0 && absY >= 90 && (absY % 10 === 0));
+    if (!looksLikeMouseWheel) lastTrackpadAt = now;
+    const isTrackpadGesture = !looksLikeMouseWheel || (now - lastTrackpadAt < 280);
+    if (isTrackpadGesture && (absX > 0 || absY > 0)) {
       event.preventDefault();
       event.stopPropagation();
       map.panBy([event.deltaX, event.deltaY], {animate: false});
@@ -876,6 +886,7 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
       if (pts.length) map.flyToBounds(pts, {...fitPadding(), duration: 0.75});
     },
     setFullscreen(enabled) {
+      isFullscreen = Boolean(enabled);
       if (enabled) map.scrollWheelZoom.enable();
       else if (options.hero) map.scrollWheelZoom.disable();
       map.dragging.enable();
