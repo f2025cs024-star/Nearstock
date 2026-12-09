@@ -257,23 +257,26 @@ def generate(recalibrate=False):
         reported = "" if quantity < 0 else f"2026-12-09T{rng.randint(8, 15):02d}:{rng.randint(0, 59):02d}:00Z"
         listings[shop, product] = [quantity, price * 100, reported]
 
-    # Category sets so ALL daily usage products are stocked within 500 m in EVERY Lahore area
-    corner_categories = [
-        "Household", "Groceries", "Dairy & eggs", "Personal care",
-        "Home cleaning", "First aid", "Baby care",
-    ]
-    pantry_categories = [
-        "Fresh produce", "Meat & poultry", "Dairy & eggs", "Groceries",
-        "Personal care", "Home cleaning", "Kitchen",
-    ]
-    specialty_categories = [
-        "Stationery", "Electronics", "Hardware", "First aid",
-        "Baby care", "Kitchen", "Pet supplies", "Household",
-    ]
+    # Differentiated store inventories per area so each of the 3 local shops has distinct products
+    # while sharing core everyday essentials (different prices/quantities) so users compare & choose!
+    common_essentials = {
+        products[name] for name in (
+            "Milk", "Bread", "Eggs", "Soap", "Onion", "Potato", "Tomato",
+            "Rice", "Flour", "Sugar", "Salt", "Cooking Oil", "Black Tea",
+            "Drinking Water", "AA Batteries", "Toothpaste", "Shampoo",
+            "Laundry Detergent", "Dishwashing Liquid",
+        ) if name in products
+    }
+    corner_categories = ["Household", "Personal care", "Home cleaning", "Groceries"]
+    pantry_categories = ["Fresh produce", "Meat & poultry", "Dairy & eggs", "Baby care"]
+    specialty_categories = ["Stationery", "Electronics", "Hardware", "First aid", "Kitchen", "Pet supplies"]
 
-    corner_base = {pid for cat in corner_categories for pid in by_category[cat]}
-    pantry_base = {pid for cat in pantry_categories for pid in by_category[cat]}
-    specialty_base = {pid for cat in specialty_categories for pid in by_category[cat]}
+    corner_base = {pid for cat in corner_categories for pid in by_category[cat]} | common_essentials
+    pantry_base = {pid for cat in pantry_categories for pid in by_category[cat]} | common_essentials
+    specialty_base = {pid for cat in specialty_categories for pid in by_category[cat]} | {
+        products[name] for name in ("AA Batteries", "AAA Batteries", "LED Bulb", "Soap", "First Aid Kit", "Milk")
+        if name in products
+    }
 
     for index, locality in enumerate(localities):
         area = locality["area"]
@@ -335,7 +338,7 @@ def generate(recalibrate=False):
 
         shops.extend([
             ["shop", corner, start + 1, corner_name, "Demo Seller", "0300-000-0000", "General store"],
-            ["shop", pantry, start + 2, pantry_name, "Demo Seller", "0300-000-0000", "Groceries & Fresh Mart"],
+            ["shop", pantry, start + 2, pantry_name, "Demo Seller", "0300-000-0000", "Fresh Fruit & Mart"],
             ["shop", specialty, start + 3, specialty_name, "Demo Seller", "0300-000-0000", category],
         ])
 

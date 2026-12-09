@@ -167,7 +167,7 @@ with tempfile.TemporaryDirectory() as directory:
         assert reachable == locations.keys()
 
         batteries = search(api, node=start)
-        assert batteries["nearest"]["shop"]["name"] == "Al-Fatah Johar Town"
+        assert batteries["nearest"]["shop"]["name"] == "Johar Town General Store"
         assert batteries["nearest"]["listing"]["quantity"] == 0
         assert batteries["nearest"]["distance"] <= 500
         alternative = batteries["available"][0]
@@ -199,7 +199,7 @@ with tempfile.TemporaryDirectory() as directory:
             item for shop in city["shops"]
             for item in api("inventory", {"shop": shop["id"]})["rows"]
         ]
-        assert len(stock_rows) >= 8000
+        assert len(stock_rows) >= 7000
         available_products = {item["product"]["id"] for item in stock_rows if (item["listing"]["quantity"] or 0) > 0}
         assert available_products == {product["id"] for product in city["products"]}
 
