@@ -10,6 +10,7 @@ import {
 
 const app = document.querySelector('#app');
 const headerNav = document.querySelector('#header-nav');
+const mobileTabbar = document.querySelector('#mobile-tabbar');
 const header = document.querySelector('#header-actions');
 const dialog = document.querySelector('#dialog');
 const toast = document.querySelector('#toast');
@@ -1953,11 +1954,22 @@ function renderHeader(role) {
     ].map(([id, label, glyph]) =>
       `<a class="nav-link" data-nav="${id}" href="#${id}">${icon(glyph)}<span>${label}</span></a>`).join('');
   }
-  headerNav.querySelectorAll('.nav-link').forEach(link => {
-    const isActive = link.dataset.nav === role;
-    link.classList.toggle('active', isActive);
-    link.setAttribute('aria-current', isActive ? 'page' : 'false');
-  });
+  if (mobileTabbar && !mobileTabbar.querySelector('.nav-link')) {
+    mobileTabbar.innerHTML = [
+      ['home', 'Home', 'Compass'],
+      ['buyer', 'Find Stock', 'Search'],
+      ['seller', 'Seller Hub', 'Store'],
+    ].map(([id, label, glyph]) =>
+      `<a class="nav-link" data-nav="${id}" href="#${id}">${icon(glyph)}<span>${label}</span></a>`).join('');
+  }
+  for (const container of [headerNav, mobileTabbar]) {
+    if (!container) continue;
+    container.querySelectorAll('.nav-link').forEach(link => {
+      const isActive = link.dataset.nav === role;
+      link.classList.toggle('active', isActive);
+      link.setAttribute('aria-current', isActive ? 'page' : 'false');
+    });
+  }
   requestAnimationFrame(() => animateNavIndicator(headerNav));
 
   const dark = isDarkMode();
