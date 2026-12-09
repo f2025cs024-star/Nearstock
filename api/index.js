@@ -549,14 +549,21 @@ function cleanText(value, label, maxLen = 100) {
   return s;
 }
 
+function resolveRoute(url) {
+  const param = url.searchParams.get('__route');
+  if (param) return param.replace(/^\/+/, '');
+  return url.pathname.replace(/^\/api\/?/, '').replace(/^\/+/, '');
+}
+
 export async function GET(request) {
   try {
     const url = new URL(request.url);
+    const route = resolveRoute(url);
     const proto = request.headers.get('x-forwarded-proto') || url.protocol.replace(':', '') || 'https';
     const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || url.host;
     const origin = `${proto}://${host}`;
 
-    if (url.pathname === '/sitemap.xml') {
+    if (route === 'sitemap.xml' || url.pathname === '/sitemap.xml') {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${origin}/</loc>\n    <lastmod>2026-12-09</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n`;
       return new Response(xml, {
         status: 200,
@@ -567,7 +574,7 @@ export async function GET(request) {
       });
     }
 
-    if (url.pathname === '/robots.txt') {
+    if (route === 'robots.txt' || url.pathname === '/robots.txt') {
       const txt = `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
       return new Response(txt, {
         status: 200,
@@ -579,7 +586,6 @@ export async function GET(request) {
     }
 
     const market = getMarket();
-    const route = url.pathname.replace(/^\/api\/?/, '');
 
     if (route === 'bootstrap') {
       return jsonResponse({
@@ -643,7 +649,7 @@ export async function POST(request) {
   try {
     const market = getMarket();
     const url = new URL(request.url);
-    const route = url.pathname.replace(/^\/api\/?/, '');
+    const route = resolveRoute(url);
     const data = await request.json();
 
     if (route === 'shop') {
@@ -708,7 +714,7 @@ export async function DELETE(request) {
   try {
     const market = getMarket();
     const url = new URL(request.url);
-    const route = url.pathname.replace(/^\/api\/?/, '');
+    const route = resolveRoute(url);
     if (route === 'inventory') {
       const data = await request.json();
       const shopId = parseIntParam(data.shop, 'shop', 1, MAX_ID);

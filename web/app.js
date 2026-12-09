@@ -1652,7 +1652,13 @@ async function startApp() {
     renderRoute();
     autoDetectCurrentLocation();
   } catch (error) {
-    app.innerHTML = `<div class="container"><p class="loading error">NearStock could not load the neighborhood. ${safe(error.message)}</p></div>`;
+    // Keep pre-rendered landing content visible instead of wiping the page with an error (avoids Soft 404).
+    const hash = location.hash.slice(1);
+    if (hash === 'buyer' || hash === 'seller') {
+      app.innerHTML = `<div class="container"><p class="loading error">NearStock could not load the neighborhood. ${safe(error.message)}</p></div>`;
+    } else {
+      notify(`Could not refresh live shop data: ${error.message}`);
+    }
   }
 }
 startApp();

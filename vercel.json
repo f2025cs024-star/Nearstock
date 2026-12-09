@@ -9,15 +9,15 @@
   "rewrites": [
     {
       "source": "/sitemap.xml",
-      "destination": "/api/index"
+      "destination": "/api/index?__route=sitemap.xml"
     },
     {
       "source": "/robots.txt",
-      "destination": "/api/index"
+      "destination": "/api/index?__route=robots.txt"
     },
     {
       "source": "/api/(.*)",
-      "destination": "/api/index"
+      "destination": "/api/index?__route=$1"
     }
   ]
 }
