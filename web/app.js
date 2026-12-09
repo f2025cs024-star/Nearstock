@@ -1542,7 +1542,7 @@ function openListing(row) {
 /* ======================== ROUTER & SHELL ======================== */
 
 function renderHeader(role) {
-  if (!headerNav.querySelector('.nav-link')) {
+  if (!headerNav.querySelector('[data-nav]')) {
     headerNav.innerHTML = [
       ['home', 'Home', 'Compass'],
       ['buyer', 'Find Stock', 'Search'],
