@@ -122,7 +122,7 @@ with tempfile.TemporaryDirectory() as directory:
         assert city["neighborhood"] == "Lahore" and city["mapStyle"] == "city"
         locations = {node["id"]: node for node in city["nodes"]}
         assert len({node["area"] for node in locations.values()}) == 34
-        assert len(locations) == 136 and len(city["shops"]) == 102 and len(city["products"]) >= 180
+        assert len(locations) == 238 and len(city["shops"]) == 102 and len(city["products"]) >= 180
         assert all(31.3 <= node["lat"] <= 31.7 and 74.1 <= node["lng"] <= 74.55 for node in locations.values())
 
         # Verify multi-keyword, Roman Urdu, and common daily-product search
@@ -183,7 +183,7 @@ with tempfile.TemporaryDirectory() as directory:
             assert res["available"][0]["distance"] <= 500
 
         # Verify every single one of the 34 areas has Soap, Milk, Onion, Potato in stock within 500m
-        area_starts = [idx * 4 for idx in range(34)]
+        area_starts = [idx * 7 for idx in range(34)]
         for area_start in area_starts:
             for item_name in ("Milk", "Soap", "Onion", "Potato"):
                 res = search(api, product=by_name[item_name], node=area_start, radius=500)

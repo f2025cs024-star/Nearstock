@@ -2,135 +2,237 @@
 1,Khayaban-e-Firdousi,403,317,1,Johar Town,31.470292,74.271421
 2,Abdul Haque Road,414,317,1,Johar Town,31.468919,74.269778
 3,Johar Town G1 Market,414,304,1,Johar Town,31.470795,74.276814
-4,Liberty Market,466,219,1,Gulberg III,31.511213,74.341295
-5,Main Boulevard,475,219,1,Gulberg III,31.510299,74.342026
-6,MM Alam Road,486,219,1,Gulberg III,31.512871,74.342307
-7,Ghalib Market,486,206,1,Gulberg III,31.508201,74.338918
-8,Model Town Park,436,272,1,Model Town,31.482172,74.328988
-9,Link Road,445,272,1,Model Town,31.481046,74.329041
-10,Circular Road,456,272,1,Model Town,31.482748,74.331112
-11,Model Town C-Block Market,456,259,1,Model Town,31.479866,74.330426
-12,Faisal Town Main Boulevard,395,275,1,Faisal Town,31.475106,74.303558
-13,Akbar Chowk,404,275,1,Faisal Town,31.476034,74.302686
-14,Civic Centre,415,275,1,Faisal Town,31.474795,74.30493
-15,Faisal Town Market,415,262,1,Faisal Town,31.475724,74.305648
-16,Kalma Chowk,405,230,1,Garden Town,31.503617,74.331565
-17,Barkat Market,414,230,1,Garden Town,31.503513,74.332797
-18,New Garden Town,425,230,1,Garden Town,31.502051,74.332737
-19,Garden Town Aibak Market,425,217,1,Garden Town,31.50151,74.333394
-20,Muslim Town Mor,362,215,1,Muslim Town,31.515013,74.316815
-21,Wahdat Road,371,215,1,Muslim Town,31.513729,74.316979
-22,New Muslim Town,382,215,1,Muslim Town,31.51596,74.314756
-23,Muslim Town Market,382,202,1,Muslim Town,31.516414,74.318039
-24,Township Main Market,420,350,1,Township,31.454486,74.308237
-25,College Road,429,350,1,Township,31.455493,74.309076
-26,Hamdard Chowk,440,350,1,Township,31.453893,74.30616
-27,Township Sector B,440,337,1,Township,31.455326,74.305236
-28,Green Town Main Road,438,391,1,Green Town,31.434244,74.313389
-29,Bagrian Chowk,447,391,1,Green Town,31.432343,74.312663
-30,College Road,458,391,1,Green Town,31.431503,74.311868
-31,Green Town Market,458,378,1,Green Town,31.434031,74.313592
-32,WAPDA Town Roundabout,350,363,1,WAPDA Town,31.432203,74.264004
-33,Phase I Main Boulevard,359,363,1,WAPDA Town,31.433224,74.26419
-34,Round Market,370,363,1,WAPDA Town,31.434222,74.26383
-35,WAPDA Town F1 Market,370,350,1,WAPDA Town,31.431906,74.265225
-36,Valencia Main Boulevard,307,404,1,Valencia,31.404901,74.256054
-37,Valencia Roundabout,316,404,1,Valencia,31.406142,74.255953
-38,Valencia Entrance,327,404,1,Valencia,31.405124,74.254935
-39,Valencia H-Block Market,327,391,1,Valencia,31.403434,74.257271
-40,PCSIR Main Boulevard,352,310,1,PCSIR Phase II,31.471804,74.252706
-41,PCSIR Gate,361,310,1,PCSIR Phase II,31.470863,74.253457
-42,Canal Road,372,310,1,PCSIR Phase II,31.47027,74.25414
-43,PCSIR Market,372,297,1,PCSIR Phase II,31.4696,74.250855
-44,NFC Main Gate,369,402,1,NFC Society,31.42581,74.287275
-45,NFC Main Boulevard,378,402,1,NFC Society,31.426974,74.28726
-46,NFC Phase I,389,402,1,NFC Society,31.424376,74.288579
-47,NFC Market,389,389,1,NFC Society,31.422956,74.287266
-48,Bahria Grand Mosque,113,406,1,Bahria Town,31.368641,74.183588
-49,Canal Bank Road,122,406,1,Bahria Town,31.36854,74.182405
-50,Sector C Main Boulevard,133,406,1,Bahria Town,31.369476,74.180718
-51,Talwar Chowk Commercial,133,393,1,Bahria Town,31.36975,74.179551
-52,Lake City Main Gate,240,429,1,Lake City,31.352451,74.242498
-53,Raiwind Road,249,429,1,Lake City,31.353851,74.2425
-54,Lake City Main Boulevard,260,429,1,Lake City,31.354492,74.242501
-55,Lake City M7 Commercial,260,416,1,Lake City,31.353865,74.240404
-56,Karim Block,280,236,1,Allama Iqbal Town,31.503008,74.281221
-57,Main Boulevard,289,236,1,Allama Iqbal Town,31.5042,74.281287
-58,Scheme Mor,300,236,1,Allama Iqbal Town,31.502231,74.279207
-59,Moon Market,300,223,1,Allama Iqbal Town,31.500899,74.279328
-60,Sabzazar Main Boulevard,217,270,1,Sabzazar,31.511509,74.262505
-61,Multan Road,226,270,1,Sabzazar,31.511077,74.26394
-62,Liaquat Chowk,237,270,1,Sabzazar,31.510366,74.262521
-63,Sabzazar G-Block Market,237,257,1,Sabzazar,31.510443,74.259727
-64,Samanabad Main Boulevard,296,184,1,Samanabad,31.533785,74.2981
-65,First Roundabout,305,184,1,Samanabad,31.534619,74.299272
-66,Second Roundabout,316,184,1,Samanabad,31.532054,74.299477
-67,Samanabad Market,316,171,1,Samanabad,31.53352,74.29612
-68,Ichhra Bazaar,358,174,1,Ichhra,31.531783,74.319213
-69,Ferozepur Road,367,174,1,Ichhra,31.532716,74.318629
-70,Ichhra Metro,378,174,1,Ichhra,31.530084,74.317891
-71,Ichhra Market,378,161,1,Ichhra,31.531208,74.321355
-72,Shadman Market,384,149,1,Shadman,31.541527,74.331735
-73,Shadman Main Road,393,149,1,Shadman,31.541207,74.333101
-74,Services Hospital Area,404,149,1,Shadman,31.539974,74.333204
-75,Shadman Roundabout,404,136,1,Shadman,31.541903,74.330279
-76,Mozang Chungi,347,121,1,Mozang,31.552365,74.31925
-77,Temple Road,356,121,1,Mozang,31.551898,74.318
-78,Abid Market,367,121,1,Mozang,31.55333,74.318444
-79,Mozang Bazaar,367,108,1,Mozang,31.549609,74.31667
-80,Old Anarkali,316,89,1,Anarkali,31.564562,74.311339
-81,New Anarkali,325,89,1,Anarkali,31.563593,74.310568
-82,The Mall,336,89,1,Anarkali,31.565716,74.311499
-83,Anarkali Bazaar,336,76,1,Anarkali,31.566499,74.311354
-84,Delhi Gate,298,48,1,Walled City,31.582499,74.321502
-85,Kashmiri Bazaar,307,48,1,Walled City,31.58221,74.320357
-86,Mochi Gate,318,48,1,Walled City,31.583076,74.319937
-87,Rang Mahal Bazaar,318,35,1,Walled City,31.584679,74.323369
-88,Azadi Chowk,250,73,1,Ravi Road,31.592538,74.308153
-89,Ravi Road,259,73,1,Ravi Road,31.5937,74.30971
-90,Timber Market,270,73,1,Ravi Road,31.594167,74.310693
-91,Ravi Road Market,270,60,1,Ravi Road,31.590104,74.30849
-92,Shahdara Mor,209,31,1,Shahdara,31.622048,74.288141
-93,GT Road,218,31,1,Shahdara,31.623029,74.28917
-94,Begum Kot Road,229,31,1,Shahdara,31.623008,74.287974
-95,Shahdara Market,229,18,1,Shahdara,31.623276,74.286764
-96,Cavalry Ground Main Boulevard,521,240,1,Cavalry Ground,31.500619,74.365204
-97,Walton Road,530,240,1,Cavalry Ground,31.499387,74.365202
-98,Cavalry Bridge,541,240,1,Cavalry Ground,31.499098,74.363627
-99,Cavalry Commercial Area,541,227,1,Cavalry Ground,31.497021,74.365353
-100,Saddar Bazaar,537,174,1,Lahore Cantt,31.529192,74.37477
-101,Abid Majeed Road,546,174,1,Lahore Cantt,31.528669,74.373462
-102,Fortress Stadium,557,174,1,Lahore Cantt,31.529563,74.37305
-103,Cantt Sarwar Road Market,557,161,1,Lahore Cantt,31.527012,74.372922
-104,Y Block Commercial,550,287,1,DHA Phase 3,31.472907,74.376227
-105,Packages Mall Area,559,287,1,DHA Phase 3,31.473197,74.374955
-106,Ghazi Road,570,287,1,DHA Phase 3,31.472382,74.378539
-107,DHA Phase 3 Z-Block,570,274,1,DHA Phase 3,31.47183,74.372205
-108,Phase 5 Main Boulevard,604,331,1,DHA Phase 5,31.464041,74.40651
-109,C Block,613,331,1,DHA Phase 5,31.463623,74.405194
-110,Lalik Chowk Area,624,331,1,DHA Phase 5,31.462743,74.406479
-111,DHA Phase 5 J-Block,624,318,1,DHA Phase 5,31.461727,74.404624
-112,Phase 6 Main Boulevard,680,326,1,DHA Phase 6,31.468654,74.444205
-113,MB Commercial,689,326,1,DHA Phase 6,31.46897,74.442844
-114,Defence Raya Area,700,326,1,DHA Phase 6,31.470564,74.444237
-115,DHA Phase 6 CCA,700,313,1,DHA Phase 6,31.47023,74.445571
-116,Askari X Main Gate,615,198,1,Askari X,31.532007,74.41624
-117,Airport Road,624,198,1,Askari X,31.531061,74.417071
-118,Sector A,635,198,1,Askari X,31.534699,74.416349
-119,Askari X Market,635,185,1,Askari X,31.532593,74.41405
-120,Mughalpura Junction,467,119,1,Mughalpura,31.564084,74.364006
-121,Canal Road,476,119,1,Mughalpura,31.563137,74.363214
-122,Railway Workshops Area,487,119,1,Mughalpura,31.561912,74.362987
-123,Lal Pul Market,487,106,1,Mughalpura,31.5617,74.363888
-124,Shalamar Gardens,514,90,1,Baghbanpura,31.585977,74.380608
-125,GT Road,523,90,1,Baghbanpura,31.586922,74.379805
-126,Shalamar Chowk,534,90,1,Baghbanpura,31.586239,74.379307
-127,Baghbanpura Market,534,77,1,Baghbanpura,31.588116,74.378757
-128,Harbanspura Junction,576,127,1,Harbanspura,31.572046,74.416514
-129,Canal Bank Road,585,127,1,Harbanspura,31.572975,74.417394
-130,Harbanspura Bridge,596,127,1,Harbanspura,31.573454,74.415193
-131,Harbanspura Market,596,114,1,Harbanspura,31.571451,74.418827
-132,Gari Shahu Bridge,410,106,1,Gari Shahu,31.560487,74.346506
-133,Allama Iqbal Road,419,106,1,Gari Shahu,31.561473,74.346473
-134,Empress Road,430,106,1,Gari Shahu,31.559905,74.344441
-135,Gari Shahu Market,430,93,1,Gari Shahu,31.559563,74.343467
+4,Emporium Mall Area,389,324,1,Johar Town,31.467997,74.271201
+5,Allah Hoo Chowk,391,302,1,Johar Town,31.471597,74.271301
+6,Shaukat Khanum Road,420,300,1,Johar Town,31.471297,74.274901
+7,Liberty Market,466,219,1,Gulberg III,31.511213,74.341295
+8,Main Boulevard,475,219,1,Gulberg III,31.510299,74.342026
+9,MM Alam Road,486,219,1,Gulberg III,31.512871,74.342307
+10,Ghalib Market,486,206,1,Gulberg III,31.508201,74.338918
+11,Hussain Chowk,461,226,1,Gulberg III,31.509513,74.339695
+12,Gaddafi Stadium Area,463,204,1,Gulberg III,31.513113,74.339795
+13,Firdous Market,492,202,1,Gulberg III,31.512813,74.343395
+14,Model Town Park,436,272,1,Model Town,31.482172,74.328988
+15,Link Road,445,272,1,Model Town,31.481046,74.329041
+16,Circular Road,456,272,1,Model Town,31.482748,74.331112
+17,Model Town C-Block Market,456,259,1,Model Town,31.479866,74.330426
+18,Model Town A-Block,431,279,1,Model Town,31.480472,74.327388
+19,Model Town H-Block,433,257,1,Model Town,31.484072,74.327488
+20,Model Town K-Block,462,255,1,Model Town,31.483772,74.331088
+21,Faisal Town Main Boulevard,395,275,1,Faisal Town,31.475106,74.303558
+22,Akbar Chowk,404,275,1,Faisal Town,31.476034,74.302686
+23,Civic Centre,415,275,1,Faisal Town,31.474795,74.30493
+24,Faisal Town Market,415,262,1,Faisal Town,31.475724,74.305648
+25,Kotha Pind Road,390,282,1,Faisal Town,31.473406,74.301958
+26,Faisal Town B-Block,392,260,1,Faisal Town,31.477006,74.302058
+27,Faisal Town D-Block,421,258,1,Faisal Town,31.476706,74.305658
+28,Kalma Chowk,405,230,1,Garden Town,31.503617,74.331565
+29,Barkat Market,414,230,1,Garden Town,31.503513,74.332797
+30,New Garden Town,425,230,1,Garden Town,31.502051,74.332737
+31,Garden Town Aibak Market,425,217,1,Garden Town,31.50151,74.333394
+32,Abu Bakar Block,400,237,1,Garden Town,31.501917,74.329965
+33,Tipu Block,402,215,1,Garden Town,31.505517,74.330065
+34,Ali Block,431,213,1,Garden Town,31.505217,74.333665
+35,Muslim Town Mor,362,215,1,Muslim Town,31.515013,74.316815
+36,Wahdat Road,371,215,1,Muslim Town,31.513729,74.316979
+37,New Muslim Town,382,215,1,Muslim Town,31.51596,74.314756
+38,Muslim Town Market,382,202,1,Muslim Town,31.516414,74.318039
+39,Ayubia Market,357,222,1,Muslim Town,31.513313,74.315215
+40,Canal View Muslim Town,359,200,1,Muslim Town,31.516913,74.315315
+41,Shah Jamal Link,388,198,1,Muslim Town,31.516613,74.318915
+42,Township Main Market,420,350,1,Township,31.454486,74.308237
+43,College Road,429,350,1,Township,31.455493,74.309076
+44,Hamdard Chowk,440,350,1,Township,31.453893,74.30616
+45,Township Sector B,440,337,1,Township,31.455326,74.305236
+46,Township Sector A,415,357,1,Township,31.452786,74.306637
+47,Township Sector C,417,335,1,Township,31.456386,74.306737
+48,Madar-e-Millat Road,446,333,1,Township,31.456086,74.310337
+49,Green Town Main Road,438,391,1,Green Town,31.434244,74.313389
+50,Bagrian Chowk,447,391,1,Green Town,31.432343,74.312663
+51,College Road,458,391,1,Green Town,31.431503,74.311868
+52,Green Town Market,458,378,1,Green Town,31.434031,74.313592
+53,Green Town Sector D,433,398,1,Green Town,31.432544,74.311789
+54,Maryam Colony,435,376,1,Green Town,31.436144,74.311889
+55,Hamza Town Link,464,374,1,Green Town,31.435844,74.315489
+56,WAPDA Town Roundabout,350,363,1,WAPDA Town,31.432203,74.264004
+57,Phase I Main Boulevard,359,363,1,WAPDA Town,31.433224,74.26419
+58,Round Market,370,363,1,WAPDA Town,31.434222,74.26383
+59,WAPDA Town F1 Market,370,350,1,WAPDA Town,31.431906,74.265225
+60,WAPDA Town D-Block,345,370,1,WAPDA Town,31.430503,74.262404
+61,WAPDA Town H-Block,347,348,1,WAPDA Town,31.434103,74.262504
+62,WAPDA Town Phase II,376,346,1,WAPDA Town,31.433803,74.266104
+63,Valencia Main Boulevard,307,404,1,Valencia,31.404901,74.256054
+64,Valencia Roundabout,316,404,1,Valencia,31.406142,74.255953
+65,Valencia Entrance,327,404,1,Valencia,31.405124,74.254935
+66,Valencia H-Block Market,327,391,1,Valencia,31.403434,74.257271
+67,Valencia A-Block,302,411,1,Valencia,31.403201,74.254454
+68,Valencia K-Block,304,389,1,Valencia,31.406801,74.254554
+69,Valencia P-Block,333,387,1,Valencia,31.406501,74.258154
+70,PCSIR Main Boulevard,352,310,1,PCSIR Phase II,31.471804,74.252706
+71,PCSIR Gate,361,310,1,PCSIR Phase II,31.470863,74.253457
+72,Canal Road,372,310,1,PCSIR Phase II,31.47027,74.25414
+73,PCSIR Market,372,297,1,PCSIR Phase II,31.4696,74.250855
+74,PCSIR B-Block,347,317,1,PCSIR Phase II,31.470104,74.251106
+75,PCSIR E-Block,349,295,1,PCSIR Phase II,31.473704,74.251206
+76,Doctor Hospital Area,378,293,1,PCSIR Phase II,31.473404,74.254806
+77,NFC Main Gate,369,402,1,NFC Society,31.42581,74.287275
+78,NFC Main Boulevard,378,402,1,NFC Society,31.426974,74.28726
+79,NFC Phase I,389,402,1,NFC Society,31.424376,74.288579
+80,NFC Market,389,389,1,NFC Society,31.422956,74.287266
+81,NFC B-Block,364,409,1,NFC Society,31.42411,74.285675
+82,NFC C-Block,366,387,1,NFC Society,31.42771,74.285775
+83,PGSHF Link Road,395,385,1,NFC Society,31.42741,74.289375
+84,Bahria Grand Mosque,113,406,1,Bahria Town,31.368641,74.183588
+85,Canal Bank Road,122,406,1,Bahria Town,31.36854,74.182405
+86,Sector C Main Boulevard,133,406,1,Bahria Town,31.369476,74.180718
+87,Talwar Chowk Commercial,133,393,1,Bahria Town,31.36975,74.179551
+88,Eiffel Tower Sector E,108,413,1,Bahria Town,31.366941,74.181988
+89,Sector B Commercial,110,391,1,Bahria Town,31.370541,74.182088
+90,Sector D Commercial,139,389,1,Bahria Town,31.370241,74.185688
+91,Lake City Main Gate,240,429,1,Lake City,31.352451,74.242498
+92,Raiwind Road,249,429,1,Lake City,31.353851,74.2425
+93,Lake City Main Boulevard,260,429,1,Lake City,31.354492,74.242501
+94,Lake City M7 Commercial,260,416,1,Lake City,31.353865,74.240404
+95,Lake City Sector M1,235,436,1,Lake City,31.350751,74.240898
+96,Lake City Sector M3,237,414,1,Lake City,31.354351,74.240998
+97,Lake City Golf Club Area,266,412,1,Lake City,31.354051,74.244598
+98,Karim Block,280,236,1,Allama Iqbal Town,31.503008,74.281221
+99,Main Boulevard,289,236,1,Allama Iqbal Town,31.5042,74.281287
+100,Scheme Mor,300,236,1,Allama Iqbal Town,31.502231,74.279207
+101,Moon Market,300,223,1,Allama Iqbal Town,31.500899,74.279328
+102,Gulshan-e-Iqbal Park,275,243,1,Allama Iqbal Town,31.501308,74.279621
+103,Hunza Block,277,221,1,Allama Iqbal Town,31.504908,74.279721
+104,Nargis Block,306,219,1,Allama Iqbal Town,31.504608,74.283321
+105,Sabzazar Main Boulevard,217,270,1,Sabzazar,31.511509,74.262505
+106,Multan Road,226,270,1,Sabzazar,31.511077,74.26394
+107,Liaquat Chowk,237,270,1,Sabzazar,31.510366,74.262521
+108,Sabzazar G-Block Market,237,257,1,Sabzazar,31.510443,74.259727
+109,Sabzazar A-Block,212,277,1,Sabzazar,31.509809,74.260905
+110,Sabzazar C-Block,214,255,1,Sabzazar,31.513409,74.261005
+111,Sabzazar K-Block,243,253,1,Sabzazar,31.513109,74.264605
+112,Samanabad Main Boulevard,296,184,1,Samanabad,31.533785,74.2981
+113,First Roundabout,305,184,1,Samanabad,31.534619,74.299272
+114,Second Roundabout,316,184,1,Samanabad,31.532054,74.299477
+115,Samanabad Market,316,171,1,Samanabad,31.53352,74.29612
+116,N-Block Samanabad,291,191,1,Samanabad,31.532085,74.2965
+117,Poonch Road,293,169,1,Samanabad,31.535685,74.2966
+118,Samanabad Mor,322,167,1,Samanabad,31.535385,74.3002
+119,Ichhra Bazaar,358,174,1,Ichhra,31.531783,74.319213
+120,Ferozepur Road,367,174,1,Ichhra,31.532716,74.318629
+121,Ichhra Metro,378,174,1,Ichhra,31.530084,74.317891
+122,Ichhra Market,378,161,1,Ichhra,31.531208,74.321355
+123,Shah Jamal,353,181,1,Ichhra,31.530083,74.317613
+124,Rehmanpura,355,159,1,Ichhra,31.533683,74.317713
+125,Qartaba Chowk Link,384,157,1,Ichhra,31.533383,74.321313
+126,Shadman Market,384,149,1,Shadman,31.541527,74.331735
+127,Shadman Main Road,393,149,1,Shadman,31.541207,74.333101
+128,Services Hospital Area,404,149,1,Shadman,31.539974,74.333204
+129,Shadman Roundabout,404,136,1,Shadman,31.541903,74.330279
+130,Shadman I,379,156,1,Shadman,31.539827,74.330135
+131,Shadman II,381,134,1,Shadman,31.543427,74.330235
+132,Jail Road Link,410,132,1,Shadman,31.543127,74.333835
+133,Mozang Chungi,347,121,1,Mozang,31.552365,74.31925
+134,Temple Road,356,121,1,Mozang,31.551898,74.318
+135,Abid Market,367,121,1,Mozang,31.55333,74.318444
+136,Mozang Bazaar,367,108,1,Mozang,31.549609,74.31667
+137,Lytton Road,342,128,1,Mozang,31.550665,74.31765
+138,Queen's Road,344,106,1,Mozang,31.554265,74.31775
+139,Safanwala Chowk,373,104,1,Mozang,31.553965,74.32135
+140,Old Anarkali,316,89,1,Anarkali,31.564562,74.311339
+141,New Anarkali,325,89,1,Anarkali,31.563593,74.310568
+142,The Mall,336,89,1,Anarkali,31.565716,74.311499
+143,Anarkali Bazaar,336,76,1,Anarkali,31.566499,74.311354
+144,Urdu Bazaar,311,96,1,Anarkali,31.562862,74.309739
+145,Neela Gumbad,313,74,1,Anarkali,31.566462,74.309839
+146,GPO Chowk,342,72,1,Anarkali,31.566162,74.313439
+147,Delhi Gate,298,48,1,Walled City,31.582499,74.321502
+148,Kashmiri Bazaar,307,48,1,Walled City,31.58221,74.320357
+149,Mochi Gate,318,48,1,Walled City,31.583076,74.319937
+150,Rang Mahal Bazaar,318,35,1,Walled City,31.584679,74.323369
+151,Bhati Gate,293,55,1,Walled City,31.580799,74.319902
+152,Lohari Gate,295,33,1,Walled City,31.584399,74.320002
+153,Shah Alam Market,324,31,1,Walled City,31.584099,74.323602
+154,Azadi Chowk,250,73,1,Ravi Road,31.592538,74.308153
+155,Ravi Road,259,73,1,Ravi Road,31.5937,74.30971
+156,Timber Market,270,73,1,Ravi Road,31.594167,74.310693
+157,Ravi Road Market,270,60,1,Ravi Road,31.590104,74.30849
+158,Data Darbar Area,245,80,1,Ravi Road,31.590838,74.306553
+159,Karim Park,247,58,1,Ravi Road,31.594438,74.306653
+160,Minto Park Link,276,56,1,Ravi Road,31.594138,74.310253
+161,Shahdara Mor,209,31,1,Shahdara,31.622048,74.288141
+162,GT Road,218,31,1,Shahdara,31.623029,74.28917
+163,Begum Kot Road,229,31,1,Shahdara,31.623008,74.287974
+164,Shahdara Market,229,18,1,Shahdara,31.623276,74.286764
+165,Shahdara Town,204,38,1,Shahdara,31.620348,74.286541
+166,Jia Musa,206,16,1,Shahdara,31.623948,74.286641
+167,Imamia Colony Link,235,14,1,Shahdara,31.623648,74.290241
+168,Cavalry Ground Main Boulevard,521,240,1,Cavalry Ground,31.500619,74.365204
+169,Walton Road,530,240,1,Cavalry Ground,31.499387,74.365202
+170,Cavalry Bridge,541,240,1,Cavalry Ground,31.499098,74.363627
+171,Cavalry Commercial Area,541,227,1,Cavalry Ground,31.497021,74.365353
+172,Officer Colony,516,247,1,Cavalry Ground,31.498919,74.363604
+173,Street 7 Commercial,518,225,1,Cavalry Ground,31.502519,74.363704
+174,Khalid Chowk,547,223,1,Cavalry Ground,31.502219,74.367304
+175,Saddar Bazaar,537,174,1,Lahore Cantt,31.529192,74.37477
+176,Abid Majeed Road,546,174,1,Lahore Cantt,31.528669,74.373462
+177,Fortress Stadium,557,174,1,Lahore Cantt,31.529563,74.37305
+178,Cantt Sarwar Road Market,557,161,1,Lahore Cantt,31.527012,74.372922
+179,Tufail Road,532,181,1,Lahore Cantt,31.527492,74.37317
+180,Zarrar Shaheed Road,534,159,1,Lahore Cantt,31.531092,74.37327
+181,Girja Chowk,563,157,1,Lahore Cantt,31.530792,74.37687
+182,Y Block Commercial,550,287,1,DHA Phase 3,31.472907,74.376227
+183,Packages Mall Area,559,287,1,DHA Phase 3,31.473197,74.374955
+184,Ghazi Road,570,287,1,DHA Phase 3,31.472382,74.378539
+185,DHA Phase 3 Z-Block,570,274,1,DHA Phase 3,31.47183,74.372205
+186,XX Block Commercial,545,294,1,DHA Phase 3,31.471207,74.374627
+187,W Block DHA,547,272,1,DHA Phase 3,31.474807,74.374727
+188,T Block DHA,576,270,1,DHA Phase 3,31.474507,74.378327
+189,Phase 5 Main Boulevard,604,331,1,DHA Phase 5,31.464041,74.40651
+190,C Block,613,331,1,DHA Phase 5,31.463623,74.405194
+191,Lalik Chowk Area,624,331,1,DHA Phase 5,31.462743,74.406479
+192,DHA Phase 5 J-Block,624,318,1,DHA Phase 5,31.461727,74.404624
+193,G Block DHA Phase 5,599,338,1,DHA Phase 5,31.462341,74.40491
+194,H Block DHA Phase 5,601,316,1,DHA Phase 5,31.465941,74.40501
+195,K Block DHA Phase 5,630,314,1,DHA Phase 5,31.465641,74.40861
+196,Phase 6 Main Boulevard,680,326,1,DHA Phase 6,31.468654,74.444205
+197,MB Commercial,689,326,1,DHA Phase 6,31.46897,74.442844
+198,Defence Raya Area,700,326,1,DHA Phase 6,31.470564,74.444237
+199,DHA Phase 6 CCA,700,313,1,DHA Phase 6,31.47023,74.445571
+200,A Block DHA Phase 6,675,333,1,DHA Phase 6,31.466954,74.442605
+201,C Block DHA Phase 6,677,311,1,DHA Phase 6,31.470554,74.442705
+202,L Block DHA Phase 6,706,309,1,DHA Phase 6,31.470254,74.446305
+203,Askari X Main Gate,615,198,1,Askari X,31.532007,74.41624
+204,Airport Road,624,198,1,Askari X,31.531061,74.417071
+205,Sector A,635,198,1,Askari X,31.534699,74.416349
+206,Askari X Market,635,185,1,Askari X,31.532593,74.41405
+207,Sector B Askari X,610,205,1,Askari X,31.530307,74.41464
+208,Sector C Askari X,612,183,1,Askari X,31.533907,74.41474
+209,Sector E Askari X,641,181,1,Askari X,31.533607,74.41834
+210,Mughalpura Junction,467,119,1,Mughalpura,31.564084,74.364006
+211,Canal Road,476,119,1,Mughalpura,31.563137,74.363214
+212,Railway Workshops Area,487,119,1,Mughalpura,31.561912,74.362987
+213,Lal Pul Market,487,106,1,Mughalpura,31.5617,74.363888
+214,Shalimar Link Road,462,126,1,Mughalpura,31.562384,74.362406
+215,Ganj Bazaar,464,104,1,Mughalpura,31.565984,74.362506
+216,Dharampura Link,493,102,1,Mughalpura,31.565684,74.366106
+217,Shalamar Gardens,514,90,1,Baghbanpura,31.585977,74.380608
+218,GT Road,523,90,1,Baghbanpura,31.586922,74.379805
+219,Shalamar Chowk,534,90,1,Baghbanpura,31.586239,74.379307
+220,Baghbanpura Market,534,77,1,Baghbanpura,31.588116,74.378757
+221,Singhpura,509,97,1,Baghbanpura,31.584277,74.379008
+222,Bhogiwal Road,511,75,1,Baghbanpura,31.587877,74.379108
+223,Mominpura,540,73,1,Baghbanpura,31.587577,74.382708
+224,Harbanspura Junction,576,127,1,Harbanspura,31.572046,74.416514
+225,Canal Bank Road,585,127,1,Harbanspura,31.572975,74.417394
+226,Harbanspura Bridge,596,127,1,Harbanspura,31.573454,74.415193
+227,Harbanspura Market,596,114,1,Harbanspura,31.571451,74.418827
+228,Taj Bagh,571,134,1,Harbanspura,31.570346,74.414914
+229,Fatehgarh,573,112,1,Harbanspura,31.573946,74.415014
+230,Al-Faisal Town,602,110,1,Harbanspura,31.573646,74.418614
+231,Gari Shahu Bridge,410,106,1,Gari Shahu,31.560487,74.346506
+232,Allama Iqbal Road,419,106,1,Gari Shahu,31.561473,74.346473
+233,Empress Road,430,106,1,Gari Shahu,31.559905,74.344441
+234,Gari Shahu Market,430,93,1,Gari Shahu,31.559563,74.343467
+235,Bibi Pak Daman,405,113,1,Gari Shahu,31.558787,74.344906
+236,Davis Road,407,91,1,Gari Shahu,31.562387,74.345006
+237,Durand Road,436,89,1,Gari Shahu,31.562087,74.348606

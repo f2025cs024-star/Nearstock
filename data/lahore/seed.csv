@@ -216,105 +216,105 @@ product,214,Pet Waste Bags,Pet supplies,poop bags|dog bags
 shop,1,1,Al-Fatah Johar Town,Demo Seller,0300-000-0000,General store
 shop,2,2,Jalal Sons Johar Town,Demo Seller,0300-000-0000,Groceries & Fresh Mart
 shop,3,3,G1 Hardware & Electric Store,Demo Seller,0300-000-0000,Hardware
-shop,4,5,Al-Fatah Liberty,Demo Seller,0300-000-0000,General store
-shop,5,6,Esajee's Gulberg,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,6,7,Servaid Pharmacy Gulberg,Demo Seller,0300-000-0000,Personal care
-shop,7,9,Al-Fatah Link Road,Demo Seller,0300-000-0000,General store
-shop,8,10,Jalal Sons Model Town,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,9,11,Model Town Dairy & Bakers,Demo Seller,0300-000-0000,Dairy & eggs
-shop,10,13,Rahim Store Faisal Town,Demo Seller,0300-000-0000,General store
-shop,11,14,Imtiaz Mini Mart Faisal Town,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,12,15,Fazal Din's Pharma Plus Faisal Town,Demo Seller,0300-000-0000,First aid
-shop,13,17,Barkat Super Store,Demo Seller,0300-000-0000,General store
-shop,14,18,Jalal Sons Garden Town,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,15,19,Kitab Ghar & Stationers Barkat Market,Demo Seller,0300-000-0000,Stationery
-shop,16,21,Wahdat Super Mart,Demo Seller,0300-000-0000,General store
-shop,17,22,Al-Madina General Store Muslim Town,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,18,23,Hall Road Express Electronics,Demo Seller,0300-000-0000,Electronics
-shop,19,25,Township Cash & Carry,Demo Seller,0300-000-0000,General store
-shop,20,26,Al-Rehman Super Store Township,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,21,27,Madina Sanitary & Hardware Township,Demo Seller,0300-000-0000,Hardware
-shop,22,29,Bagrian General Store,Demo Seller,0300-000-0000,General store
-shop,23,30,Al-Noor Cash & Carry Green Town,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,24,31,Green Town Sabzi & Fruit Mandi,Demo Seller,0300-000-0000,Fresh produce
-shop,25,33,Imtiaz Super Market WAPDA Town,Demo Seller,0300-000-0000,General store
-shop,26,34,Jalal Sons WAPDA Town,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,27,35,Kitchen Craft & Crockery WAPDA Town,Demo Seller,0300-000-0000,Kitchen
-shop,28,37,Al-Fatah Valencia,Demo Seller,0300-000-0000,General store
-shop,29,38,Rainbow Cash & Carry Valencia,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,30,39,CleanHome Supplies Valencia,Demo Seller,0300-000-0000,Home cleaning
-shop,31,41,PCSIR Super Mart,Demo Seller,0300-000-0000,General store
-shop,32,42,Canal View Cash & Carry,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,33,43,Campus Books & Stationers PCSIR,Demo Seller,0300-000-0000,Stationery
-shop,34,45,NFC Super Store,Demo Seller,0300-000-0000,General store
-shop,35,46,Al-Karam Grocery NFC,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,36,47,MotherCare & Baby Shop NFC,Demo Seller,0300-000-0000,Baby care
-shop,37,49,Imtiaz Mega Bahria Town,Demo Seller,0300-000-0000,General store
-shop,38,50,Al-Fatah Jasmine Mall Bahria,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,39,51,Paws & Claws Pet Shop Bahria,Demo Seller,0300-000-0000,Pet supplies
-shop,40,53,Al-Fatah Lake City Mall,Demo Seller,0300-000-0000,General store
-shop,41,54,Jalal Sons Lake City,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,42,55,Lake City Home Essentials,Demo Seller,0300-000-0000,Household
-shop,43,57,Metro Cash & Carry Iqbal Town,Demo Seller,0300-000-0000,General store
-shop,44,58,Rahim Store Moon Market,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,45,59,Iqbal Book Depot & Stationers,Demo Seller,0300-000-0000,Stationery
-shop,46,61,Sabzazar Cash & Carry,Demo Seller,0300-000-0000,General store
-shop,47,62,Bismillah Super Store Sabzazar,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,48,63,Al-Hafeez Electronics Sabzazar,Demo Seller,0300-000-0000,Electronics
-shop,49,65,Samanabad Super Mart,Demo Seller,0300-000-0000,General store
-shop,50,66,Al-Fajar General Store Samanabad,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,51,67,Samanabad Fresh Produce Mart,Demo Seller,0300-000-0000,Fresh produce
-shop,52,69,Ichhra Super Store,Demo Seller,0300-000-0000,General store
-shop,53,70,Al-Hamra Departmental Store Ichhra,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,54,71,Clinix Pharmacy & Cosmetics Ichhra,Demo Seller,0300-000-0000,Personal care
-shop,55,73,Shadman Departmental Store,Demo Seller,0300-000-0000,General store
-shop,56,74,Jalal Sons Shadman,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,57,75,Fazal Din's Pharmacy Shadman,Demo Seller,0300-000-0000,First aid
-shop,58,77,Mozang Super Mart,Demo Seller,0300-000-0000,General store
-shop,59,78,Al-Siddique General Store Mozang,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,60,79,Abid Market Electronics Hub,Demo Seller,0300-000-0000,Electronics
-shop,61,81,Bano Bazaar General Mart,Demo Seller,0300-000-0000,General store
-shop,62,82,Sheikh Inayatullah Store,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,63,83,Urdu Bazaar Books & Stationers,Demo Seller,0300-000-0000,Stationery
-shop,64,85,Akbari Mandi Wholesale Mart,Demo Seller,0300-000-0000,General store
-shop,65,86,Shah Alam General Store,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,66,87,Rang Mahal Karyana Store,Demo Seller,0300-000-0000,Groceries
-shop,67,89,Azadi Chowk Cash & Carry,Demo Seller,0300-000-0000,General store
-shop,68,90,Ravi Super Store,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,69,91,Brandreth & Ravi Hardware Depot,Demo Seller,0300-000-0000,Hardware
-shop,70,93,Shahdara Cash & Carry,Demo Seller,0300-000-0000,General store
-shop,71,94,Al-Madina Mart Shahdara,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,72,95,Shahdara Fresh Fruit & Veg Market,Demo Seller,0300-000-0000,Fresh produce
-shop,73,97,Al-Fatah Cavalry Ground,Demo Seller,0300-000-0000,General store
-shop,74,98,Jalal Sons Cavalry Ground,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,75,99,Cavalry Pet Care & Supplies,Demo Seller,0300-000-0000,Pet supplies
-shop,76,101,CSD Super Market Cantt,Demo Seller,0300-000-0000,General store
-shop,77,102,Carrefour Fortress Stadium,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,78,103,Servaid Pharmacy Cantt,Demo Seller,0300-000-0000,Personal care
-shop,79,105,Carrefour Packages Mall,Demo Seller,0300-000-0000,General store
-shop,80,106,Jalal Sons Y-Block DHA,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,81,107,DHA Tech & Electronics Y-Block,Demo Seller,0300-000-0000,Electronics
-shop,82,109,Al-Fatah DHA Phase 5,Demo Seller,0300-000-0000,General store
-shop,83,110,Jalal Sons Phase 5,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,84,111,Tiny Tots Baby Store Phase 5,Demo Seller,0300-000-0000,Baby care
-shop,85,113,Imtiaz Mega DHA Phase 6,Demo Seller,0300-000-0000,General store
-shop,86,114,Al-Fatah Raya Fairways,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,87,115,Pet Planet DHA Phase 6,Demo Seller,0300-000-0000,Pet supplies
-shop,88,117,CSD Askari X,Demo Seller,0300-000-0000,General store
-shop,89,118,Jalal Sons Askari X,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,90,119,Askari Home & Living Mart,Demo Seller,0300-000-0000,Household
-shop,91,121,Mughalpura Cash & Carry,Demo Seller,0300-000-0000,General store
-shop,92,122,Al-Fatah Mini Mart Mughalpura,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,93,123,Lal Pul Tools & Hardware,Demo Seller,0300-000-0000,Hardware
-shop,94,125,Shalamar Cash & Carry,Demo Seller,0300-000-0000,General store
-shop,95,126,Al-Rehman Super Mart Baghbanpura,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,96,127,Baghbanpura Fresh Mandi,Demo Seller,0300-000-0000,Fresh produce
-shop,97,129,Harbanspura Super Store,Demo Seller,0300-000-0000,General store
-shop,98,130,Canal Mart Harbanspura,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,99,131,Al-Hamd Grocery & Karyana,Demo Seller,0300-000-0000,Groceries
-shop,100,133,Gari Shahu Super Mart,Demo Seller,0300-000-0000,General store
-shop,101,134,Al-Noor General Store Gari Shahu,Demo Seller,0300-000-0000,Groceries & Fresh Mart
-shop,102,135,Servaid Pharmacy Gari Shahu,Demo Seller,0300-000-0000,First aid
+shop,4,8,Al-Fatah Liberty,Demo Seller,0300-000-0000,General store
+shop,5,9,Esajee's Gulberg,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,6,10,Servaid Pharmacy Gulberg,Demo Seller,0300-000-0000,Personal care
+shop,7,15,Al-Fatah Link Road,Demo Seller,0300-000-0000,General store
+shop,8,16,Jalal Sons Model Town,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,9,17,Model Town Dairy & Bakers,Demo Seller,0300-000-0000,Dairy & eggs
+shop,10,22,Rahim Store Faisal Town,Demo Seller,0300-000-0000,General store
+shop,11,23,Imtiaz Mini Mart Faisal Town,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,12,24,Fazal Din's Pharma Plus Faisal Town,Demo Seller,0300-000-0000,First aid
+shop,13,29,Barkat Super Store,Demo Seller,0300-000-0000,General store
+shop,14,30,Jalal Sons Garden Town,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,15,31,Kitab Ghar & Stationers Barkat Market,Demo Seller,0300-000-0000,Stationery
+shop,16,36,Wahdat Super Mart,Demo Seller,0300-000-0000,General store
+shop,17,37,Al-Madina General Store Muslim Town,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,18,38,Hall Road Express Electronics,Demo Seller,0300-000-0000,Electronics
+shop,19,43,Township Cash & Carry,Demo Seller,0300-000-0000,General store
+shop,20,44,Al-Rehman Super Store Township,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,21,45,Madina Sanitary & Hardware Township,Demo Seller,0300-000-0000,Hardware
+shop,22,50,Bagrian General Store,Demo Seller,0300-000-0000,General store
+shop,23,51,Al-Noor Cash & Carry Green Town,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,24,52,Green Town Sabzi & Fruit Mandi,Demo Seller,0300-000-0000,Fresh produce
+shop,25,57,Imtiaz Super Market WAPDA Town,Demo Seller,0300-000-0000,General store
+shop,26,58,Jalal Sons WAPDA Town,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,27,59,Kitchen Craft & Crockery WAPDA Town,Demo Seller,0300-000-0000,Kitchen
+shop,28,64,Al-Fatah Valencia,Demo Seller,0300-000-0000,General store
+shop,29,65,Rainbow Cash & Carry Valencia,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,30,66,CleanHome Supplies Valencia,Demo Seller,0300-000-0000,Home cleaning
+shop,31,71,PCSIR Super Mart,Demo Seller,0300-000-0000,General store
+shop,32,72,Canal View Cash & Carry,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,33,73,Campus Books & Stationers PCSIR,Demo Seller,0300-000-0000,Stationery
+shop,34,78,NFC Super Store,Demo Seller,0300-000-0000,General store
+shop,35,79,Al-Karam Grocery NFC,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,36,80,MotherCare & Baby Shop NFC,Demo Seller,0300-000-0000,Baby care
+shop,37,85,Imtiaz Mega Bahria Town,Demo Seller,0300-000-0000,General store
+shop,38,86,Al-Fatah Jasmine Mall Bahria,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,39,87,Paws & Claws Pet Shop Bahria,Demo Seller,0300-000-0000,Pet supplies
+shop,40,92,Al-Fatah Lake City Mall,Demo Seller,0300-000-0000,General store
+shop,41,93,Jalal Sons Lake City,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,42,94,Lake City Home Essentials,Demo Seller,0300-000-0000,Household
+shop,43,99,Metro Cash & Carry Iqbal Town,Demo Seller,0300-000-0000,General store
+shop,44,100,Rahim Store Moon Market,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,45,101,Iqbal Book Depot & Stationers,Demo Seller,0300-000-0000,Stationery
+shop,46,106,Sabzazar Cash & Carry,Demo Seller,0300-000-0000,General store
+shop,47,107,Bismillah Super Store Sabzazar,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,48,108,Al-Hafeez Electronics Sabzazar,Demo Seller,0300-000-0000,Electronics
+shop,49,113,Samanabad Super Mart,Demo Seller,0300-000-0000,General store
+shop,50,114,Al-Fajar General Store Samanabad,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,51,115,Samanabad Fresh Produce Mart,Demo Seller,0300-000-0000,Fresh produce
+shop,52,120,Ichhra Super Store,Demo Seller,0300-000-0000,General store
+shop,53,121,Al-Hamra Departmental Store Ichhra,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,54,122,Clinix Pharmacy & Cosmetics Ichhra,Demo Seller,0300-000-0000,Personal care
+shop,55,127,Shadman Departmental Store,Demo Seller,0300-000-0000,General store
+shop,56,128,Jalal Sons Shadman,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,57,129,Fazal Din's Pharmacy Shadman,Demo Seller,0300-000-0000,First aid
+shop,58,134,Mozang Super Mart,Demo Seller,0300-000-0000,General store
+shop,59,135,Al-Siddique General Store Mozang,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,60,136,Abid Market Electronics Hub,Demo Seller,0300-000-0000,Electronics
+shop,61,141,Bano Bazaar General Mart,Demo Seller,0300-000-0000,General store
+shop,62,142,Sheikh Inayatullah Store,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,63,143,Urdu Bazaar Books & Stationers,Demo Seller,0300-000-0000,Stationery
+shop,64,148,Akbari Mandi Wholesale Mart,Demo Seller,0300-000-0000,General store
+shop,65,149,Shah Alam General Store,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,66,150,Rang Mahal Karyana Store,Demo Seller,0300-000-0000,Groceries
+shop,67,155,Azadi Chowk Cash & Carry,Demo Seller,0300-000-0000,General store
+shop,68,156,Ravi Super Store,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,69,157,Brandreth & Ravi Hardware Depot,Demo Seller,0300-000-0000,Hardware
+shop,70,162,Shahdara Cash & Carry,Demo Seller,0300-000-0000,General store
+shop,71,163,Al-Madina Mart Shahdara,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,72,164,Shahdara Fresh Fruit & Veg Market,Demo Seller,0300-000-0000,Fresh produce
+shop,73,169,Al-Fatah Cavalry Ground,Demo Seller,0300-000-0000,General store
+shop,74,170,Jalal Sons Cavalry Ground,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,75,171,Cavalry Pet Care & Supplies,Demo Seller,0300-000-0000,Pet supplies
+shop,76,176,CSD Super Market Cantt,Demo Seller,0300-000-0000,General store
+shop,77,177,Carrefour Fortress Stadium,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,78,178,Servaid Pharmacy Cantt,Demo Seller,0300-000-0000,Personal care
+shop,79,183,Carrefour Packages Mall,Demo Seller,0300-000-0000,General store
+shop,80,184,Jalal Sons Y-Block DHA,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,81,185,DHA Tech & Electronics Y-Block,Demo Seller,0300-000-0000,Electronics
+shop,82,190,Al-Fatah DHA Phase 5,Demo Seller,0300-000-0000,General store
+shop,83,191,Jalal Sons Phase 5,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,84,192,Tiny Tots Baby Store Phase 5,Demo Seller,0300-000-0000,Baby care
+shop,85,197,Imtiaz Mega DHA Phase 6,Demo Seller,0300-000-0000,General store
+shop,86,198,Al-Fatah Raya Fairways,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,87,199,Pet Planet DHA Phase 6,Demo Seller,0300-000-0000,Pet supplies
+shop,88,204,CSD Askari X,Demo Seller,0300-000-0000,General store
+shop,89,205,Jalal Sons Askari X,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,90,206,Askari Home & Living Mart,Demo Seller,0300-000-0000,Household
+shop,91,211,Mughalpura Cash & Carry,Demo Seller,0300-000-0000,General store
+shop,92,212,Al-Fatah Mini Mart Mughalpura,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,93,213,Lal Pul Tools & Hardware,Demo Seller,0300-000-0000,Hardware
+shop,94,218,Shalamar Cash & Carry,Demo Seller,0300-000-0000,General store
+shop,95,219,Al-Rehman Super Mart Baghbanpura,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,96,220,Baghbanpura Fresh Mandi,Demo Seller,0300-000-0000,Fresh produce
+shop,97,225,Harbanspura Super Store,Demo Seller,0300-000-0000,General store
+shop,98,226,Canal Mart Harbanspura,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,99,227,Al-Hamd Grocery & Karyana,Demo Seller,0300-000-0000,Groceries
+shop,100,232,Gari Shahu Super Mart,Demo Seller,0300-000-0000,General store
+shop,101,233,Al-Noor General Store Gari Shahu,Demo Seller,0300-000-0000,Groceries & Fresh Mart
+shop,102,234,Servaid Pharmacy Gari Shahu,Demo Seller,0300-000-0000,First aid
 stock,1,1,0,32500,2026-12-09T08:00:00Z
 stock,2,1,42,31500,2026-12-09T13:43:00Z
 stock,3,1,14,52500,2026-12-09T11:14:00Z

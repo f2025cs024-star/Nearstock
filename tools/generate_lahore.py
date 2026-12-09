@@ -278,28 +278,51 @@ def generate(recalibrate=False):
     for index, locality in enumerate(localities):
         area = locality["area"]
         x, y = int(locality["x"]), int(locality["y"])
-        start = index * 4
+        start = index * 7
         centers[area] = start
 
         loc_net = network["localities"][area]
         pts = loc_net["points"]
         edges = loc_net["edges"]
 
+        # Place 3 extra sub-areas cleanly around each locality (~180-310m from center) so all sub-areas
+        # remain well within 500m of that neighborhood's local stocked shops.
+        s0_lat, s0_lng = pts[0]["lat"], pts[0]["lng"]
+        sub_coords = [
+            (round(s0_lat - 0.0017, 6), round(s0_lng - 0.0016, 6)),
+            (round(s0_lat + 0.0019, 6), round(s0_lng - 0.0015, 6)),
+            (round(s0_lat + 0.0016, 6), round(s0_lng + 0.0021, 6)),
+        ]
+        sub_names = [
+            locality.get("sub1") or (area + " Block A"),
+            locality.get("sub2") or (area + " Block B"),
+            locality.get("sub3") or (area + " Block C"),
+        ]
+
         nodes.extend([
             [start, locality["start"], x - 11, y + 5, 1, area, pts[0]["lat"], pts[0]["lng"]],
             [start + 1, locality["corner"], x - 2, y + 5, 1, area, pts[1]["lat"], pts[1]["lng"]],
             [start + 2, locality["junction"], x + 9, y + 5, 1, area, pts[2]["lat"], pts[2]["lng"]],
             [start + 3, locality["market"], x + 9, y - 8, 1, area, pts[3]["lat"], pts[3]["lng"]],
+            [start + 4, sub_names[0], max(10, x - 16), min(450, y + 12), 1, area, sub_coords[0][0], sub_coords[0][1]],
+            [start + 5, sub_names[1], max(10, x - 14), max(10, y - 10), 1, area, sub_coords[1][0], sub_coords[1][1]],
+            [start + 6, sub_names[2], min(790, x + 15), max(10, y - 12), 1, area, sub_coords[2][0], sub_coords[2][1]],
         ])
 
         # Connect area start directly to all 3 nearby <=500m shops with real OSRM road distances,
-        # plus local cross-links between adjacent shops so routing from any node stays accurate.
+        # plus local cross-links and sub-area feeders so every sub-area reaches local shops within 500m.
         roads.extend([
             [start, start + 1, edges["0-1"], locality["corner"]],
             [start, start + 2, edges["0-2"], locality["junction"]],
             [start, start + 3, edges["0-3"], locality["market"] + " Road"],
             [start + 1, start + 2, edges["1-2"], locality["junction"] + " Link"],
             [start + 2, start + 3, edges["2-3"], locality["market"] + " Access"],
+            [start + 4, start, 210, sub_names[0] + " Road"],
+            [start + 4, start + 1, 240, sub_names[0] + " Link"],
+            [start + 5, start, 230, sub_names[1] + " Road"],
+            [start + 5, start + 2, 270, sub_names[1] + " Link"],
+            [start + 6, start, 250, sub_names[2] + " Road"],
+            [start + 6, start + 3, 220, sub_names[2] + " Link"],
         ])
 
         corner = index * 3 + 1

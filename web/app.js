@@ -1577,15 +1577,24 @@ function openGoogleMapsModal(onSaved) {
 }
 
 function openShop(shop) {
-  modal(shop ? 'Edit shop details' : 'Register a shop',
-    `${fieldInput('shop-name', 'Shop name', shop?.name, 'maxlength="100" required')}
-    ${fieldInput('shop-owner', 'Owner name', shop?.owner, 'maxlength="100" required')}
+  let pickerMap = null;
+  const form = modal(shop ? 'Edit shop details' : 'Register a shop',
+    `${fieldInput('shop-name', 'Shop name', shop?.name, 'maxlength="100" required placeholder="e.g. Al-Noor Super Mart"')}
+    ${fieldInput('shop-owner', 'Owner name', shop?.owner, 'maxlength="100" required placeholder="e.g. Muhammad Ali"')}
     <div class="two-fields">
-      ${fieldInput('shop-phone', 'Phone number', shop?.phone, 'type="tel" maxlength="32" required')}
+      ${fieldInput('shop-phone', 'Phone number', shop?.phone, 'type="tel" maxlength="32" required placeholder="0300-1234567"')}
       ${fieldInput('shop-category', 'Shop category', shop?.category, 'maxlength="100" required placeholder="e.g. Groceries"')}
     </div>
-    ${selectField({id: 'shop-location', label: 'Neighborhood location', value: shop?.node ?? '',
-      choices: [['', 'Choose a landmark'], ...locations()], glyph: 'MapPin', required: true})}
+    <div class="field">
+      <div class="shop-picker-head">
+        <label for="shop-location">Shop area &amp; sub-area (${data.nodes.filter(n => n.selectable).length} locations)</label>
+        <button type="button" class="mini-pill" id="shop-gps-match">${icon('LocateFixed')} Auto-match my GPS</button>
+      </div>
+      <div class="shop-picker-map" id="shop-picker-map" aria-label="Click anywhere on map to auto-match nearest sub-area"></div>
+      <p class="shop-picker-status" id="shop-picker-status">${shop ? `Selected: ${safe(locationLabel(shop.node))}` : 'Click anywhere on the map or choose a sub-area below'}</p>
+    </div>
+    ${selectField({id: 'shop-location', value: shop?.node ?? '',
+      choices: [['', 'Choose an area / sub-area'], ...locations()], glyph: 'MapPin', required: true, ariaLabel: 'Shop area and sub-area'})}
     ${modalActions(shop ? 'Save details' : 'Register shop')}`, async values => {
       const saved = await write('shop', {
         id: shop?.id ?? 0,
@@ -1598,6 +1607,68 @@ function openShop(shop) {
       data = await api('bootstrap');
       return saved.id;
     }, shop ? 'Shop details saved.' : 'Shop registered.');
+
+  const locSelect = form.querySelector('#shop-location');
+  const statusEl = form.querySelector('#shop-picker-status');
+  const mapBox = form.querySelector('#shop-picker-map');
+  const gpsBtn = form.querySelector('#shop-gps-match');
+
+  async function matchCoords(lat, lng, label) {
+    try {
+      statusEl.textContent = 'Matching nearest sub-area via AVL Tree…';
+      const nearest = await api(query('nearest-node', {lat: lat.toFixed(6), lng: lng.toFixed(6)}));
+      locSelect.value = String(nearest.node.id);
+      statusEl.textContent = `Auto-matched: ${nearest.node.name}, ${nearest.node.area} (${meters(nearest.meters)} away)`;
+      pickerMap?.update({start: nearest.node.id, customOrigin: {lat, lng, label, area: nearest.node.area}});
+    } catch (err) {
+      statusEl.textContent = err.message;
+    }
+  }
+
+  if (mapBox) {
+    pickerMap = createMap(mapBox, data, {
+      start: shop?.node ?? buyer.start ?? data.defaultNode,
+      hero: true,
+      onMapPick({lat, lng}) {
+        matchCoords(lat, lng, 'Pinned shop spot');
+      },
+    });
+  }
+
+  locSelect?.addEventListener('change', () => {
+    const id = Number(locSelect.value);
+    if (!id && id !== 0) return;
+    if (locSelect.value === '') return;
+    statusEl.textContent = `Selected: ${locationLabel(id)}`;
+    pickerMap?.update({start: id, customOrigin: null});
+  });
+
+  gpsBtn?.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      statusEl.textContent = 'Geolocation unavailable — click anywhere on the map instead.';
+      return;
+    }
+    gpsBtn.disabled = true;
+    statusEl.textContent = 'Detecting your current GPS location…';
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        gpsBtn.disabled = false;
+        matchCoords(pos.coords.latitude, pos.coords.longitude, 'Your shop GPS');
+      },
+      () => {
+        gpsBtn.disabled = false;
+        statusEl.textContent = 'Location permission denied — tap anywhere on the map to pin your area.';
+      },
+      {enableHighAccuracy: true, timeout: 10000, maximumAge: 60000}
+    );
+  });
+
+  const onClose = () => {
+    pickerMap?.disconnect();
+    pickerMap = null;
+    dialog.removeEventListener('close', onClose);
+  };
+  dialog.addEventListener('close', onClose);
 }
 
 function confirmRemoval(shop, product) {

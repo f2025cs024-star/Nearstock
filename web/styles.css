@@ -1031,6 +1031,15 @@ dialog::backdrop{background:rgba(10,22,17,0.45);backdrop-filter:blur(5px)}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:4px}
 .dialog-actions .danger{margin-right:auto;color:var(--terracotta)}
 
+/* Interactive Shop Location Mini-Map inside Register/Edit Modal */
+.shop-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.shop-picker-head .mini-pill{padding:5px 10px}
+.shop-picker-map{
+  height:185px;border-radius:14px;overflow:hidden;border:1px solid var(--line);
+  background:var(--bg-subtle);position:relative;
+}
+.shop-picker-status{font-size:11.5px;color:var(--green);font-weight:700;min-height:16px}
+
 .toast{
   pointer-events:none;position:fixed;right:20px;bottom:20px;z-index:1000;
   background:var(--forest);color:#fff;border-radius:13px;padding:11px 16px;
