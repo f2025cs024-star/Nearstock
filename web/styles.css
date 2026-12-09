@@ -68,14 +68,15 @@
 }
 
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{
-  margin:0;min-height:100vh;position:relative;overflow-x:hidden;
+  margin:0;min-height:100vh;position:relative;overflow-x:clip;
   background:var(--bg);color:var(--ink);
   transition:background .3s var(--ease-out),color .3s var(--ease-out);
 }
 button,input,select{font:inherit;color:inherit}
 a{color:inherit;text-decoration:none}
+button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button{cursor:pointer}
 button:disabled{cursor:wait;opacity:.6}
 [hidden]{display:none!important}
@@ -464,7 +465,7 @@ body.is-buyer-view .site-footer{display:none}
 /* Floating Liquid Glass Left Command & Results Dock */
 .buyer-dock{
   position:absolute;top:16px;left:16px;bottom:16px;z-index:520;
-  width:min(416px,calc(100vw - 32px));
+  width:clamp(340px,31vw,416px);
   display:flex;flex-direction:column;border-radius:22px;overflow:hidden;
   background:var(--glass);
   backdrop-filter:blur(24px) saturate(180%);
@@ -1073,13 +1074,24 @@ dialog::backdrop{background:rgba(10,22,17,0.45);backdrop-filter:blur(5px)}
   100%{background-position:-200% 0}
 }
 
-/* ======================== RESPONSIVE ======================== */
+/* ======================== RESPONSIVE (ALL DEVICES) ======================== */
+@media(min-width:1540px){
+  .container{width:min(1360px,calc(100% - 80px))}
+}
+
+@media(max-width:1180px){
+  .container{width:calc(100% - 48px)}
+  .hero{gap:28px}
+  .categories-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .areas-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
 @media(max-width:1040px){
   .container{width:calc(100% - 40px)}
-  .hero{grid-template-columns:1fr;gap:26px}
-  .hero-map{height:340px}
+  .hero{grid-template-columns:1fr;gap:24px}
+  .hero-map{height:350px}
   .metrics-strip,.categories-grid,.areas-grid,.seller-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .seller-hero{grid-template-columns:1fr}
+  .seller-hero{grid-template-columns:1fr;padding:22px}
   .breakdown-grid,.inv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .steps-grid{grid-template-columns:1fr}
 }
@@ -1087,31 +1099,66 @@ dialog::backdrop{background:rgba(10,22,17,0.45);backdrop-filter:blur(5px)}
 @media(max-width:860px){
   .location-pill{display:none}
   .buyer-workspace{height:auto;min-height:0;display:flex;flex-direction:column;overflow:visible}
-  .buyer-map-canvas{position:relative;height:44vh;min-height:280px;order:1}
+  .buyer-map-canvas{position:relative;height:46dvh;min-height:290px;max-height:420px;order:1}
   .buyer-dock{
     position:relative;top:auto;left:auto;bottom:auto;order:2;
-    width:100%;border-radius:20px 20px 0 0;margin-top:-18px;z-index:520;
+    width:100%;border-radius:22px 22px 0 0;margin-top:-18px;z-index:520;
+    padding-bottom:env(safe-area-inset-bottom,0px);
     transform:none!important;opacity:1!important;pointer-events:auto!important;
   }
   .dock-collapse-btn,.dock-reopen,.map-hud{display:none!important}
   .results-scroll{overflow:visible;max-height:none}
   .route-steps{max-height:none}
-  .map-toolbar{top:10px;right:10px}
-  .map-chip{padding:6px 9px;font-size:11px}
+  .map-toolbar{top:10px;right:10px;left:10px;justify-content:flex-end;gap:5px}
+  .map-chip{padding:7px 10px;font-size:11.5px;min-height:34px}
   .map-controls{bottom:26px;right:10px}
+  .map-controls .icon-button{width:38px;height:38px}
 }
 
 @media(max-width:640px){
   .container{width:calc(100% - 28px)}
-  .site-header{height:62px;--header-h:62px}
-  .brand{font-size:19px}
-  .brand-mark{width:32px;height:32px}
-  .nav-link{padding:6px 10px;font-size:12px}
+  .site-header{height:60px;--header-h:60px}
+  .header-inner{gap:8px}
+  .brand{font-size:18px;gap:8px}
+  .brand-mark{width:32px;height:32px;border-radius:9px}
+  .header-nav{padding:3px;gap:2px}
+  .nav-link{padding:6px 11px;font-size:12px}
   .nav-link span{display:none}
+  .theme-toggle{width:34px;height:34px}
+  .landing{padding:22px 0 24px;gap:28px}
+  .hero h1{font-size:clamp(34px,9.5vw,48px)}
+  .hero-lead{font-size:14.5px}
+  .hero-map{height:270px;border-radius:18px}
+  .section-head{flex-direction:column;align-items:flex-start;gap:8px}
+  .dept-tabs,.status-pills-row{
+    flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;
+  }
+  .dept-tabs::-webkit-scrollbar,.status-pills-row::-webkit-scrollbar{display:none}
+  .dept-tab,.status-pill-btn{flex:none}
   .roles-grid,.categories-grid,.areas-grid,.seller-kpis,.breakdown-grid,.inv-grid{grid-template-columns:1fr}
+  .metrics-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .metric-card{padding:14px 15px}
+  .metric-value{font-size:23px}
+  .studio-controls{width:100%}
+  .studio-controls .input-wrap{flex:1 1 100%}
   .studio-controls .input-wrap input,.studio-controls .input-wrap select{width:100%}
-  .home-search{flex-direction:column;align-items:stretch;padding:10px}
-  .home-search .primary{width:100%}
+  .studio-toolbar,.inv-grid{padding-inline:14px}
+  .home-search{flex-direction:column;align-items:stretch;padding:10px;gap:8px}
+  .home-search .primary{width:100%;min-height:44px}
+  .dock-head{padding:12px 14px 10px}
+  .dock-controls-row{grid-template-columns:1fr 86px 42px}
+  .dock-locate-btn{width:42px;height:42px}
+  /* Prevent iOS Safari auto-zoom on form focus */
+  input:not([type="checkbox"]),select{font-size:16px;height:42px}
+  .map-chip span{display:none}
+  .map-chip{padding:8px;min-width:36px;min-height:36px;justify-content:center}
+  .qty-btn{width:34px;height:34px;font-size:16px}
+  .seller-hero{padding:18px;border-radius:18px}
+  .seller-hero-actions .primary,.seller-hero-actions .secondary{flex:1 1 auto;min-height:42px}
+  .role-card{padding:18px;gap:12px}
+  .site-footer{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+  .toast{left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center}
   .table-wrap{overflow:visible}
   .table-wrap table,.table-wrap tbody{display:block;white-space:normal}
   .table-wrap thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
@@ -1126,6 +1173,20 @@ dialog::backdrop{background:rgba(10,22,17,0.45);backdrop-filter:blur(5px)}
   .table-wrap td:nth-child(4){grid-area:2/3;justify-self:end}
   .table-wrap td:nth-child(5){grid-area:3/1/4/-1;color:var(--muted);font-size:11px}
   .table-wrap td:nth-child(6){grid-area:1/3;justify-self:end}
+}
+
+@media(max-width:440px){
+  .two-fields{grid-template-columns:1fr}
+  .dock-search-row{grid-template-columns:1fr}
+  .dock-search-row .primary{width:100%;min-height:42px}
+  .results-bar{flex-wrap:wrap}
+}
+
+@media(hover:none){
+  .metric-card:hover,.category-card:hover,.area-card:hover,.role-card:hover,
+  .result-card:hover,.inv-card:hover,.chip:hover,.dept-tab:hover,.cat-item-pill:hover{
+    transform:none;
+  }
 }
 
 @media(prefers-reduced-motion:reduce){

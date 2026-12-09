@@ -798,6 +798,16 @@ function renderBuyer(version) {
   app.innerHTML = `<div class="buyer-workspace" id="buyer-workspace">
     <div class="buyer-map-canvas">
       <div id="buyer-map" class="map-viewport" role="region" aria-label="Interactive Lahore road map"></div>
+      <div class="map-toolbar">
+        <button type="button" class="map-chip" id="map-my-location" title="Pin my current GPS location">${icon('LocateFixed')} <span>My location</span></button>
+        <button type="button" class="map-chip" id="toggle-satellite" aria-pressed="false">${icon('Map')} <span>Satellite</span></button>
+        <button type="button" class="map-chip" id="map-all-lahore" title="View all 34 Lahore areas">${icon('Globe')} <span>Full Lahore</span></button>
+        <button type="button" class="map-chip" id="buyer-fullscreen" aria-pressed="false">${icon('Maximize2')} <span>Full screen</span></button>
+      </div>
+      <div class="map-controls">
+        <button type="button" class="icon-button" aria-label="Zoom in" data-zoom="0.25">${icon('Plus')}</button>
+        <button type="button" class="icon-button" aria-label="Zoom out" data-zoom="-0.25">${icon('Minus')}</button>
+      </div>
     </div>
 
     <button type="button" class="dock-reopen" id="dock-reopen" ${buyer.dockOpen ? 'hidden' : ''}>
@@ -863,18 +873,6 @@ function renderBuyer(version) {
 
       <details class="route-steps" id="directions" hidden></details>
     </aside>
-
-    <div class="map-toolbar">
-      <button type="button" class="map-chip" id="map-my-location" title="Pin my current GPS location">${icon('LocateFixed')} My location</button>
-      <button type="button" class="map-chip" id="toggle-satellite" aria-pressed="false">${icon('Map')} Satellite</button>
-      <button type="button" class="map-chip" id="map-all-lahore" title="View all 34 Lahore areas">${icon('Globe')} Full Lahore</button>
-      <button type="button" class="map-chip" id="buyer-fullscreen" aria-pressed="false">${icon('Maximize2')} Full screen</button>
-    </div>
-
-    <div class="map-controls">
-      <button type="button" class="icon-button" aria-label="Zoom in" data-zoom="0.25">${icon('Plus')}</button>
-      <button type="button" class="icon-button" aria-label="Zoom out" data-zoom="-0.25">${icon('Minus')}</button>
-    </div>
 
     <div class="map-hud" id="map-hud" hidden></div>
   </div>`;
