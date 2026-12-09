@@ -139,15 +139,15 @@ export function animateHomeScroll(root) {
     }
   });
 
-  // 4. Scroll-triggered Category Cards batch wave
-  const cats = root.querySelectorAll('.category-card');
+  // 4. Scroll-triggered Category & Neighborhood Cards batch wave
+  const cats = root.querySelectorAll('.category-card, .area-card');
   if (cats.length && window.ScrollTrigger) {
-    g.set(cats, {y: 24, opacity: 0});
+    g.set(cats, {y: 22, opacity: 0});
     window.ScrollTrigger.batch(cats, {
-      start: 'top 88%',
+      start: 'top 90%',
       once: true,
       onEnter: batch => g.to(batch, {
-        y: 0, opacity: 1, duration: 0.52, stagger: 0.055, ease: 'power3.out', clearProps: 'transform,opacity',
+        y: 0, opacity: 1, duration: 0.48, stagger: 0.045, ease: 'power3.out', clearProps: 'transform,opacity',
       }),
     });
   }

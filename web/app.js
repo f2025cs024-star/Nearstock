@@ -50,16 +50,37 @@ const popular = [
   ['First Aid Kit', 'BriefcaseMedical'],
 ];
 
-const categoryShortcuts = [
-  {category: 'Fresh produce', sample: 'Onion', glyph: 'ShoppingBasket', hint: 'Onions, potatoes, tomatoes'},
-  {category: 'Dairy & eggs', sample: 'Milk', glyph: 'Milk', hint: 'Milk, bread, eggs, yogurt'},
-  {category: 'Personal care', sample: 'Soap', glyph: 'Sparkles', hint: 'Soap, shampoo, toothpaste'},
-  {category: 'Groceries', sample: 'Rice', glyph: 'Package', hint: 'Rice, flour, oil, tea'},
-  {category: 'Home cleaning', sample: 'Laundry Detergent', glyph: 'SlidersHorizontal', hint: 'Detergent, dishwash, broom'},
-  {category: 'Household', sample: 'AA Batteries', glyph: 'BatteryMedium', hint: 'Cells, LED bulb, tissues'},
-  {category: 'First aid', sample: 'First Aid Kit', glyph: 'BriefcaseMedical', hint: 'Bandages, paracetamol, ORS'},
-  {category: 'Hardware', sample: 'Electrical Tape', glyph: 'Compass', hint: 'Glue, padlock, tools'},
+const homeDepartments = [
+  {id: 'all', label: 'All Departments'},
+  {id: 'food', label: 'Food & Daily Groceries'},
+  {id: 'home', label: 'Home & Cleaning'},
+  {id: 'care', label: 'Personal & Health'},
+  {id: 'utility', label: 'Tech, Hardware & More'},
 ];
+
+const categoryShortcuts = [
+  {dept: 'food', category: 'Fresh produce', sample: 'Onion', glyph: 'ShoppingBasket', items: ['Onion', 'Potato', 'Tomato']},
+  {dept: 'food', category: 'Dairy & eggs', sample: 'Milk', glyph: 'Milk', items: ['Milk', 'Bread', 'Eggs']},
+  {dept: 'food', category: 'Groceries', sample: 'Rice', glyph: 'Package', items: ['Rice', 'Flour', 'Cooking Oil']},
+  {dept: 'food', category: 'Meat & poultry', sample: 'Chicken', glyph: 'ShoppingBasket', items: ['Chicken', 'Beef', 'Mutton']},
+  {dept: 'home', category: 'Home cleaning', sample: 'Laundry Detergent', glyph: 'SlidersHorizontal', items: ['Laundry Detergent', 'Dishwashing Liquid', 'Broom']},
+  {dept: 'home', category: 'Household', sample: 'AA Batteries', glyph: 'BatteryMedium', items: ['AA Batteries', 'LED Bulb', 'Tissue Box']},
+  {dept: 'home', category: 'Kitchen', sample: 'Aluminum Foil', glyph: 'Package', items: ['Aluminum Foil', 'Food Containers', 'Water Bottle']},
+  {dept: 'care', category: 'Personal care', sample: 'Soap', glyph: 'Sparkles', items: ['Soap', 'Shampoo', 'Toothpaste']},
+  {dept: 'care', category: 'First aid', sample: 'First Aid Kit', glyph: 'BriefcaseMedical', items: ['First Aid Kit', 'Paracetamol', 'Bandages']},
+  {dept: 'care', category: 'Baby care', sample: 'Baby Diapers', glyph: 'Sparkles', items: ['Baby Diapers', 'Baby Wipes', 'Baby Soap']},
+  {dept: 'utility', category: 'Electronics', sample: 'USB-C Cable', glyph: 'Compass', items: ['USB-C Cable', 'Phone Charger', 'Power Bank']},
+  {dept: 'utility', category: 'Hardware', sample: 'Electrical Tape', glyph: 'Compass', items: ['Electrical Tape', 'Super Glue', 'Padlock']},
+  {dept: 'utility', category: 'Stationery', sample: 'Notebook', glyph: 'Pencil', items: ['Notebook', 'Ballpoint Pen', 'A4 Paper']},
+  {dept: 'utility', category: 'Pet supplies', sample: 'Cat Food', glyph: 'Tag', items: ['Cat Food', 'Dog Food', 'Bird Seed']},
+];
+
+const featuredAreas = [
+  'Gulberg III', 'Johar Town', 'Model Town', 'Garden Town',
+  'DHA Phase 3', 'DHA Phase 5', 'DHA Phase 6', 'Lahore Cantt',
+  'Faisal Town', 'WAPDA Town', 'Allama Iqbal Town', 'Bahria Town',
+];
+let activeHomeDept = 'all';
 
 const safe = value => String(value ?? '').replace(/[&<>"']/g, ch =>
   ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[ch]);
@@ -198,6 +219,37 @@ function renderHome(version) {
     countsByCategory.set(item.category, (countsByCategory.get(item.category) || 0) + 1);
   }
 
+  const areaNodes = new Map();
+  for (const node of data.nodes) {
+    if (node.area && !areaNodes.has(node.area)) areaNodes.set(node.area, node);
+  }
+  const shopsByArea = new Map();
+  for (const shop of data.shops) {
+    const area = locationNode(shop.node)?.area;
+    if (area) shopsByArea.set(area, (shopsByArea.get(area) || 0) + 1);
+  }
+  const visibleAreas = featuredAreas
+    .map(name => ({area: name, node: areaNodes.get(name), count: shopsByArea.get(name) || 0}))
+    .filter(entry => entry.node);
+
+  const renderCategoryCards = dept => {
+    const list = dept === 'all' ? categoryShortcuts : categoryShortcuts.filter(c => c.dept === dept);
+    return list.map(cat => `
+      <article class="category-card">
+        <div class="cat-card-head" data-home-pick="${safe(cat.sample)}" role="button" tabindex="0">
+          ${tile(cat.glyph)}
+          <div>
+            <strong>${safe(cat.category)}</strong>
+            <small>${countsByCategory.get(cat.category) || 0} products in catalog</small>
+          </div>
+          <span class="cat-arrow">${icon('ArrowRight')}</span>
+        </div>
+        <div class="cat-items">
+          ${cat.items.map(item => `<button type="button" class="cat-item-pill" data-home-pick="${safe(item)}">${safe(item)}</button>`).join('')}
+        </div>
+      </article>`).join('');
+  };
+
   app.innerHTML = `<div class="container landing">
     <section class="hero">
       <div class="hero-copy">
@@ -251,23 +303,44 @@ function renderHome(version) {
     <section class="reveal-section" aria-labelledby="cat-heading">
       <div class="section-head">
         <div>
-          <h2 id="cat-heading">Browse daily essentials</h2>
-          <p>Jump directly to stocked items in your neighborhood.</p>
+          <h2 id="cat-heading">Shop by department</h2>
+          <p>Explore all ${categoryShortcuts.length} everyday categories or tap any item to see live nearby stock.</p>
         </div>
         <a class="text-button" href="#buyer">Open live map ${icon('ArrowRight')}</a>
       </div>
-      <div class="categories-grid">
-        ${categoryShortcuts.map(cat => `
-          <button type="button" class="category-card" data-home-pick="${safe(cat.sample)}">
-            ${tile(cat.glyph)}
-            <div>
-              <strong>${safe(cat.category)}</strong>
-              <small>${countsByCategory.get(cat.category) || 0} items · ${safe(cat.hint)}</small>
-            </div>
-            <span class="cat-arrow">${icon('ArrowRight')}</span>
-          </button>`).join('')}
+      <div class="dept-tabs" role="tablist" aria-label="Product departments">
+        ${homeDepartments.map(d => {
+          const cnt = d.id === 'all' ? categoryShortcuts.length : categoryShortcuts.filter(c => c.dept === d.id).length;
+          return `<button type="button" role="tab" class="dept-tab ${activeHomeDept === d.id ? 'active' : ''}"
+            aria-selected="${activeHomeDept === d.id}" data-dept="${d.id}">
+            ${safe(d.label)} <span class="dept-tab-count">${cnt}</span>
+          </button>`;
+        }).join('')}
+      </div>
+      <div class="categories-grid" id="home-categories-grid">
+        ${renderCategoryCards(activeHomeDept)}
       </div>
     </section>
+
+    ${visibleAreas.length ? `<section class="reveal-section" aria-labelledby="areas-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="areas-heading">Explore Lahore neighborhoods</h2>
+          <p>Jump straight to your area — every neighborhood has stocked local shops within 500 m.</p>
+        </div>
+        <a class="text-button" href="#buyer">All ${areaCount} areas ${icon('ArrowRight')}</a>
+      </div>
+      <div class="areas-grid">
+        ${visibleAreas.map(({area, node, count}) => `
+          <button type="button" class="area-card" data-area-node="${node.id}">
+            <div class="area-card-top">
+              <strong>${safe(area)}</strong>
+              <span class="area-badge">${count} shops</span>
+            </div>
+            <small>${icon('MapPin')} ${safe(node.name)}</small>
+          </button>`).join('')}
+      </div>
+    </section>` : ''}
 
     <section class="reveal-section" aria-labelledby="role-heading">
       <div class="section-head">
@@ -449,8 +522,50 @@ function renderHome(version) {
     launchBuyerWith(resolved || val);
   });
 
-  app.querySelectorAll('[data-home-pick]').forEach(btn =>
-    btn.addEventListener('click', () => launchBuyerWith(btn.dataset.homePick)));
+  const bindHomePicks = scope => {
+    scope.querySelectorAll('[data-home-pick]').forEach(el => {
+      el.addEventListener('click', event => {
+        event.stopPropagation();
+        launchBuyerWith(el.dataset.homePick);
+      });
+      if (el.getAttribute('role') === 'button') {
+        el.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            launchBuyerWith(el.dataset.homePick);
+          }
+        });
+      }
+    });
+  };
+  bindHomePicks(app);
+
+  const catGrid = document.querySelector('#home-categories-grid');
+  app.querySelectorAll('[data-dept]').forEach(tab => tab.addEventListener('click', () => {
+    activeHomeDept = tab.dataset.dept;
+    app.querySelectorAll('[data-dept]').forEach(t => {
+      const on = t.dataset.dept === activeHomeDept;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', String(on));
+    });
+    if (catGrid) {
+      catGrid.innerHTML = renderCategoryCards(activeHomeDept);
+      bindHomePicks(catGrid);
+      if (window.gsap && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        window.gsap.from(catGrid.querySelectorAll('.category-card'), {
+          y: 14, opacity: 0, duration: 0.34, stagger: 0.04, ease: 'power2.out', clearProps: 'transform,opacity',
+        });
+      }
+    }
+  }));
+
+  app.querySelectorAll('[data-area-node]').forEach(btn => btn.addEventListener('click', () => {
+    buyer.start = Number(btn.dataset.areaNode);
+    buyer.customOrigin = null;
+    buyer.term = '';
+    buyer.product = null;
+    location.hash = '#buyer';
+  }));
 
   const viewport = document.querySelector('#hero-map');
   activeMap = createMap(viewport, data, {

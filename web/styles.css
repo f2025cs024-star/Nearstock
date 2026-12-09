@@ -338,26 +338,78 @@ svg:not(.leaflet-zoom-animated){width:18px;height:18px;display:block;flex:none}
 .section-head h2{font-size:clamp(22px,2.4vw,28px);letter-spacing:-0.035em;font-weight:800}
 .section-head p{font-size:14px;color:var(--muted);margin-top:4px}
 
-/* Everyday Categories Bento Grid */
+/* Department Tabs & Categorized Everyday Catalog */
+.dept-tabs{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:16px;
+}
+.dept-tab{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;
+  border:1px solid var(--line);background:var(--glass);color:var(--muted);
+  font-size:12.5px;font-weight:700;
+  transition:transform .2s var(--ease-out),background .2s,color .2s,border-color .2s,box-shadow .2s;
+}
+.dept-tab:hover{transform:translateY(-1px);border-color:var(--green);color:var(--green)}
+.dept-tab.active{
+  background:var(--forest);border-color:var(--forest);color:#fff;box-shadow:var(--shadow-sm);
+}
+[data-theme="dark"] .dept-tab.active{background:var(--green);border-color:var(--green);color:#042016}
+.dept-tab-count{
+  font-size:10.5px;padding:1px 6px;border-radius:999px;
+  background:var(--bg-subtle);color:var(--muted);font-variant-numeric:tabular-nums;
+}
+.dept-tab.active .dept-tab-count{background:rgba(255,255,255,0.2);color:inherit}
+
 .categories-grid{
-  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;
 }
 .category-card{
-  display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;
-  background:var(--glass);backdrop-filter:blur(14px);
+  display:flex;flex-direction:column;gap:12px;padding:16px 18px;border-radius:18px;
+  background:var(--glass);backdrop-filter:blur(16px);
   border:1px solid var(--glass-stroke);box-shadow:var(--glass-highlight),var(--shadow-sm);
   text-align:left;
   transition:transform .22s var(--ease-out),border-color .22s,box-shadow .22s,background .22s;
 }
 .category-card:hover{
+  transform:translateY(-2px);border-color:rgba(15,107,86,0.35);
+  background:var(--glass-strong);box-shadow:var(--shadow-md);
+}
+.cat-card-head{display:flex;align-items:center;gap:12px;cursor:pointer}
+.category-card .icon-tile{width:40px;height:40px;border-radius:12px}
+.category-card strong{display:block;font-size:15px;font-family:var(--display);font-weight:800;letter-spacing:-0.015em}
+.category-card small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.category-card .cat-arrow{margin-left:auto;color:var(--muted-soft);transition:transform .22s var(--ease-out),color .22s}
+.category-card:hover .cat-arrow{transform:translateX(3px);color:var(--green)}
+.cat-items{display:flex;flex-wrap:wrap;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
+.cat-item-pill{
+  padding:5px 10px;border-radius:999px;border:1px solid var(--line);
+  background:var(--paper);color:var(--ink);font-size:11.5px;font-weight:700;
+  transition:background .16s,border-color .16s,color .16s,transform .16s var(--ease-out);
+}
+.cat-item-pill:hover{
+  border-color:var(--green);background:var(--green-soft);color:var(--green);transform:translateY(-1px);
+}
+
+/* Popular Lahore Neighborhoods Grid */
+.areas-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.area-card{
+  display:flex;flex-direction:column;gap:8px;padding:15px 16px;border-radius:16px;
+  background:var(--glass);backdrop-filter:blur(14px);
+  border:1px solid var(--glass-stroke);box-shadow:var(--glass-highlight),var(--shadow-sm);
+  text-align:left;
+  transition:transform .22s var(--ease-out),border-color .22s,box-shadow .22s,background .22s;
+}
+.area-card:hover{
   transform:translateY(-2px);border-color:var(--green);
   background:var(--glass-strong);box-shadow:var(--shadow-md);
 }
-.category-card .icon-tile{width:38px;height:38px;border-radius:11px}
-.category-card strong{display:block;font-size:14px;font-family:var(--display);font-weight:700}
-.category-card small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
-.category-card .cat-arrow{margin-left:auto;color:var(--muted-soft);transition:transform .22s var(--ease-out),color .22s}
-.category-card:hover .cat-arrow{transform:translateX(3px);color:var(--green)}
+.area-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.area-card strong{font-family:var(--display);font-size:14.5px;font-weight:800;letter-spacing:-0.015em}
+.area-badge{
+  font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;
+  background:var(--green-soft);color:var(--green);white-space:nowrap;
+}
+.area-card small{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.area-card small svg{width:13px;height:13px;color:var(--green)}
 
 /* Role Cards */
 .roles-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -1026,7 +1078,7 @@ dialog::backdrop{background:rgba(10,22,17,0.45);backdrop-filter:blur(5px)}
   .container{width:calc(100% - 40px)}
   .hero{grid-template-columns:1fr;gap:26px}
   .hero-map{height:340px}
-  .metrics-strip,.categories-grid,.seller-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .metrics-strip,.categories-grid,.areas-grid,.seller-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .seller-hero{grid-template-columns:1fr}
   .breakdown-grid,.inv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .steps-grid{grid-template-columns:1fr}
@@ -1056,7 +1108,7 @@ dialog::backdrop{background:rgba(10,22,17,0.45);backdrop-filter:blur(5px)}
   .brand-mark{width:32px;height:32px}
   .nav-link{padding:6px 10px;font-size:12px}
   .nav-link span{display:none}
-  .roles-grid,.categories-grid,.seller-kpis,.breakdown-grid,.inv-grid{grid-template-columns:1fr}
+  .roles-grid,.categories-grid,.areas-grid,.seller-kpis,.breakdown-grid,.inv-grid{grid-template-columns:1fr}
   .studio-controls .input-wrap input,.studio-controls .input-wrap select{width:100%}
   .home-search{flex-direction:column;align-items:stretch;padding:10px}
   .home-search .primary{width:100%}
