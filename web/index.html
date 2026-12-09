@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ee">
+  <meta name="description" content="Find everyday essentials in stock at nearby Lahore shops with live road routing and real-time inventory.">
+  <title>NearStock · Shop closer to home</title>
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js" defer></script>
+  <script>
+    window.NEARSTOCK_GOOGLE_MAPS_KEY = '';
+    (function(){
+      try {
+        var t = localStorage.getItem('nearstock-theme');
+        if (t === 'dark') document.documentElement.dataset.theme = 'dark';
+      } catch(e){}
+    })();
+  </script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#home" aria-label="NearStock home">
+        <span class="brand-mark" data-icon="MapPinned"></span>
+        <span>NearStock<span class="brand-dot">.</span></span>
+      </a>
+      <nav class="header-nav" id="header-nav" aria-label="Primary navigation"></nav>
+      <div id="header-actions" class="header-actions"></div>
+    </div>
+  </header>
+  <main id="app" tabindex="-1">
+    <div class="container"><p role="status" class="loading">Loading your neighborhood…</p></div>
+  </main>
+  <footer class="site-footer" id="site-footer">
+    <div class="container footer-inner">
+      <span><span data-icon="MapPin"></span><span id="footer-area">NearStock Lahore</span><span class="footer-divider"></span> Live Google Maps routing &amp; neighborhood stock</span>
+    </div>
+  </footer>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "nearstock",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "NearStock — Neighborhood stock finder & live Lahore street routing",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

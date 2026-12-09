@@ -1,0 +1,215 @@
+category,name,pricePKR,keywords
+Household,AA Batteries,340,battery|batteries|cell|cells|aa cell|aa battery|double a|remote cell
+Household,AAA Batteries,310,battery|batteries|cell|cells|aaa cell|aaa battery|triple a|remote cell
+Household,LED Bulb,490,bulb|led bulb 9 w|light bulb|energy saver|lamp|light|roshni
+Household,Extension Board,1450,extension|power strip|extension cord|extension lead|socket board|multi socket
+Household,Torch,1350,flashlight|rechargeable torch|emergency light|hand torch|battery light
+Household,Matchbox,120,machis|maachis|matches|match box|matchstick
+Household,Gas Lighter,240,lighter|kitchen lighter|stove lighter|chulha lighter
+Household,Candles,250,candle|mombatti|mombati|wax candle|mombattiyan
+Household,Tissue Box,210,tissue|tissues|facial tissue|tissue paper|napkin|rumal
+Household,Toilet Paper,280,toilet roll|tissue roll|bathroom tissue|tp|washroom tissue
+Household,Kitchen Roll,290,paper towel|kitchen towel|kitchen tissue|absorbent roll
+Household,Garbage Bags,380,trash bags|dustbin bags|koora shopper|waste bags|bin liners|shopper
+Household,Clothespins,180,clothes pegs|clips|kapray ke clip|laundry clips
+Household,Mosquito Repellent,470,mosquito liquid|mosquito coil|machar mar|machar|insect spray|bug spray|repellent refill
+Household,Umbrella,850,chatri|chhatri|rain umbrella|barsati chatri
+Household,Shoe Polish,290,boot polish|polish|shoe cream|boot cream
+Groceries,Rice,365,chawal|chaval|basmati|basmati rice|rice 1 kg|sella rice|tota chawal
+Groceries,Flour,220,atta|aata|ata|wheat flour|chakki atta|gandum atta|flour 1 kg|wheat flour 5 kg
+Groceries,All-Purpose Flour,210,maida|fine flour|white flour|baking flour|meda
+Groceries,Gram Flour,340,besan|baisan|chickpea flour|chana flour
+Groceries,Semolina,230,suji|sooji|rava|semolina flour
+Groceries,Sugar,180,cheeni|chini|white sugar|sugar 1 kg|mithas
+Groceries,Brown Sugar,260,shakkar|shakar|gur|jaggery|raw sugar
+Groceries,Salt,110,namak|iodized salt|table salt|pink salt|lahori namak|kala namak
+Groceries,Cooking Oil,545,oil|tel|tail|vegetable oil|canola oil|sunflower oil|cooking oil 1 l|khane ka tel
+Groceries,Ghee,640,desi ghee|banaspati|banaspati ghee|clarified butter|asli ghee|cooking ghee
+Groceries,Red Lentils,450,daal|dal|masoor|masoor dal|daal masoor|masur|lentils
+Groceries,Yellow Lentils,430,daal|dal|moong|moong dal|daal moong|mung dal|lentils
+Groceries,Chana Dal,410,daal|dal|daal chana|chana daal|split chickpeas|bengal gram|lentils
+Groceries,Black Lentils,490,daal|dal|daal mash|mash dal|maash|urad dal|lentils
+Groceries,Chickpeas,480,chana|chanay|chole|kabuli chana|white chickpeas|safaid chana|black chana
+Groceries,Kidney Beans,460,lobia|rajma|red beans|lal lobia|beans
+Groceries,Tea,575,chai|patti|chai patti|black tea|tea leaves|tea bags|chaye
+Groceries,Green Tea,385,kahwa|qahwa|sabz chai|green tea bags|herbal tea|peshawari kahwa
+Groceries,Coffee,980,instant coffee|kofi|espresso|coffee powder|black coffee
+Groceries,Drinking Water,115,water|pani|paani|mineral water|bottled water|water bottle
+Groceries,Ketchup,390,tomato ketchup|sauce|tomato sauce|chili garlic sauce
+Groceries,Mayonnaise,420,mayo|salad dressing|spread|sandwich spread
+Groceries,Pickle,360,achar|achaar|mixed pickle|mango pickle|aam ka achar
+Groceries,Jam,440,fruit jam|strawberry jam|apple jam|marmalade|bread spread
+Groceries,Honey,780,shehad|shahad|pure honey|raw honey|natural honey
+Groceries,Noodles,110,instant noodles|cup noodles|ramen|noodle pack
+Groceries,Pasta,360,macaroni|macroni|penne|elbow pasta
+Groceries,Spaghetti,375,long pasta|pasta|noodles
+Groceries,Vermicelli,145,seviyan|sawaiyan|sevian|sheer khurma
+Groceries,Biscuits,125,biscuit|cookies|plain biscuits|tea biscuits|crackers|snacks
+Groceries,Chips,120,crisps|potato chips|snacks|nimko|namkeen
+Groceries,Fruit Juice,220,juice|mango juice|apple juice|orange juice|drink|sharbat
+Groceries,Soft Drink,180,cold drink|soda|cola|fizzy drink|beverage|soft drinks
+Groceries,Vinegar,190,sirka|white vinegar|apple cider vinegar
+Groceries,Soy Sauce,240,soya sauce|chinese sauce|chili sauce
+Groceries,Black Pepper,320,kali mirch|kaali mirch|pepper|peppercorns|masala|spice
+Groceries,Turmeric,185,haldi|turmeric powder|haldi powder|masala|spice
+Groceries,Red Chili Powder,265,lal mirch|laal mirch|surkh mirch|chili powder|chilli powder|mirch|masala|spice
+Groceries,Coriander Powder,210,dhania powder|sukha dhania|pisa dhania|coriander spice|masala
+Groceries,Cumin Seeds,340,zeera|jeera|safaid zeera|cumin|masala|spice
+Groceries,Garam Masala,295,mixed spice|spice mix|masala|sabut garam masala|biryani masala
+Groceries,Cinnamon,230,darchini|dalchini|cinnamon sticks|masala
+Groceries,Cardamom,480,elaichi|ilaichi|choti elaichi|green cardamom|sabz elaichi|masala
+Groceries,Cloves,310,laung|long|clove|masala
+Groceries,Baking Powder,160,meetha soda|baking soda|yeast|khameer|baking
+Groceries,Oats,490,daliya|dalia|porridge|oatmeal|breakfast|jau
+Groceries,Cornflakes,560,cereal|breakfast cereal|flakes
+Dairy & eggs,Milk,290,doodh|dudh|fresh milk|milk 1 l|milk 1l|dairy|cow milk|buffalo milk
+Dairy & eggs,Bread,175,double roti|roti|slice bread|white bread|loaf|toast
+Dairy & eggs,Brown Bread,215,whole wheat bread|bran bread|atta bread|diet bread|brown roti
+Dairy & eggs,Eggs,225,egg|anda|anday|ande|eggs 6 pack|eggs dozen|darjan anday|desi eggs
+Dairy & eggs,Yogurt,235,dahi|curd|yoghurt|plain yogurt|fresh dahi
+Dairy & eggs,Butter,580,makhan|makkhan|margarine|salted butter|unsalted butter
+Dairy & eggs,Cheese,700,paneer|cheddar|mozzarella|cheese slices|cottage cheese
+Dairy & eggs,Cream,310,malai|balai|dairy cream|fresh cream|whipping cream
+Dairy & eggs,Lassi,190,buttermilk|chaach|sweet lassi|salted lassi|yogurt drink
+Dairy & eggs,Powdered Milk,690,dry milk|milk powder|sookha doodh|tea whitener|chai doodh
+Dairy & eggs,Rusk,240,papa|papay|toast rusk|cake rusk|chai rusk|bakery
+Dairy & eggs,Buns,180,bun|burger bun|pav|dinner roll|bakery bun
+Fresh produce,Onion,155,onions|piyaz|pyaz|pyaaz|piyaaz|piaz|kanda|sabzi|vegetable
+Fresh produce,Potato,130,potatoes|aloo|alu|aaloo|aalu|batata|sabzi|vegetable
+Fresh produce,Tomato,180,tomatoes|tamatar|tamater|tamaatar|sabzi|vegetable
+Fresh produce,Garlic,180,lehsan|lahsan|lassan|lehsun|garlic cloves|sabzi
+Fresh produce,Ginger,165,adrak|adarak|ginger root|sabzi
+Fresh produce,Green Chili,75,green chilies|hari mirch|sabz mirch|mirch|mirchein|chili|chilli|sabzi
+Fresh produce,Lemon,105,lemons|nimbu|leemu|limu|leemo|lime|sabzi
+Fresh produce,Carrot,125,carrots|gajar|gaajar|gajjar|sabzi|vegetable
+Fresh produce,Cucumber,110,cucumbers|kheera|khira|kheere|salad|sabzi
+Fresh produce,Spinach,95,palak|paalak|saag|leafy greens|sabzi|vegetable
+Fresh produce,Peas,240,matar|mattar|green peas|sabzi|vegetable
+Fresh produce,Cauliflower,145,gobhi|phool gobhi|gobi|phool gobi|sabzi|vegetable
+Fresh produce,Cabbage,115,band gobhi|bund gobhi|patta gobhi|band gobi|salad|sabzi
+Fresh produce,Okra,195,bhindi|ladyfinger|lady finger|bindi|sabzi|vegetable
+Fresh produce,Eggplant,135,baingan|brinjal|baigan|aubergine|sabzi|vegetable
+Fresh produce,Capsicum,190,shimla mirch|bell pepper|green pepper|sweet pepper|sabzi
+Fresh produce,Bitter Gourd,175,karela|karelay|bitter melon|sabzi
+Fresh produce,Bottle Gourd,125,lauki|kaddu|kadu|ghiya|ghia|torai|sabzi
+Fresh produce,Turnip,105,shaljam|shalgam|sabzi|vegetable
+Fresh produce,Radish,90,mooli|muli|daikon|salad|sabzi
+Fresh produce,Coriander,45,dhania|hara dhania|dhaniya|cilantro|sabzi
+Fresh produce,Mint,45,podina|pudina|mint leaves|chutney|sabzi
+Fresh produce,Apple,340,apples|seb|saib|fruit|phal
+Fresh produce,Banana,230,bananas|kela|kelay|kele|kaila|fruit|phal
+Fresh produce,Orange,260,oranges|malta|kinnow|kino|santra|citrus|fruit|phal
+Fresh produce,Mango,320,mangoes|aam|am|fruit|phal
+Fresh produce,Grapes,390,angoor|angur|grape|fruit|phal
+Fresh produce,Pomegranate,420,anar|anaar|fruit|phal
+Fresh produce,Guava,190,amrood|amrud|fruit|phal
+Fresh produce,Watermelon,160,tarbooz|tarbuz|melon|fruit|phal
+Fresh produce,Dates,540,khajoor|khajur|date|fruit
+Meat & poultry,Chicken,680,murghi|murgi|poultry|chicken meat|gosht|broiler|meat
+Meat & poultry,Chicken Boneless,1050,boneless chicken|chicken breast|chicken fillet|murghi boneless|meat
+Meat & poultry,Beef,1150,bara gosht|bada gosht|cow meat|veal|gosht|meat
+Meat & poultry,Mutton,2100,bakra gosht|chota gosht|goat meat|lamb|gosht|meat
+Meat & poultry,Minced Meat,1180,qeema|keema|mince|ground beef|ground chicken|gosht|meat
+Meat & poultry,Fish,950,machli|machhli|seafood|rohu|fish fillet|meat
+Home cleaning,Dishwashing Liquid,390,dish soap|bartan dhone ka sabun|bartan liquid|dish wash|dishwash|utensil cleaner|bartan
+Home cleaning,Dishwashing Bar,110,bartan sabun|dish bar|dish soap|bartan
+Home cleaning,Laundry Detergent,680,washing powder|detergent|kapray dhone ka powder|laundry powder|laundry soap|surf
+Home cleaning,Laundry Soap Bar,120,kapray dhone ka sabun|washing soap|laundry bar
+Home cleaning,Fabric Softener,490,laundry softener|fabric conditioner|clothes softener
+Home cleaning,Floor Cleaner,420,phenyl|finail|phynyl|floor wash|pocha liquid|cleaner
+Home cleaning,Toilet Cleaner,430,bathroom cleaner|acid|commode cleaner|washroom cleaner|toilet wash
+Home cleaning,Glass Cleaner,420,window cleaner|mirror cleaner|spray cleaner
+Home cleaning,Bleach,280,bleech|whitener|chlorine bleach|stain remover
+Home cleaning,Scrub Sponge,160,sponge|scrubber|steel wool|kooncha|bartan jali|dish scrub
+Home cleaning,Microfiber Cloth,340,cleaning cloth|duster|kapra|jhaaran|kitchen cloth
+Home cleaning,Broom,320,jharoo|jharu|jhaaru|phool jharoo|sweeper|safai
+Home cleaning,Mop,480,pocha|poncha|floor mop|wiper|mop refill|safai
+Home cleaning,Air Freshener,460,room spray|freshener|room freshener|perfume spray
+Personal care,Soap,135,soaps|bath soap|hand soap|bar soap|sabun|saabun|saboon|nahane ka sabun|beauty soap|toilet soap
+Personal care,Hand Wash,295,liquid hand wash|liquid soap|hand soap|hath dhone ka sabun
+Personal care,Toothpaste,315,paste|dental paste|manjan|dant manjan|tooth paste
+Personal care,Toothbrush,195,brush|tooth brush|miswak|dental brush
+Personal care,Shampoo,430,hair wash|anti dandruff shampoo|herbal shampoo|baal dhone ka shampoo
+Personal care,Conditioner,460,hair conditioner|hair cream|baal conditioner
+Personal care,Hair Oil,390,sar ka tel|coconut oil|mustard oil|sarson ka tel|almond oil|tel
+Personal care,Body Wash,495,shower gel|body soap|bath gel|soap
+Personal care,Face Wash,480,facial cleanser|face soap|face cleanser|chehra dhone ka
+Personal care,Moisturizing Lotion,520,body lotion|lotion|cream|skin cream|hand cream|petroleum jelly
+Personal care,Sunscreen,890,sunblock|sun block|spf|sun cream|dhoop cream
+Personal care,Deodorant,580,deo|body spray|roll on|antiperspirant|perfume
+Personal care,Talcum Powder,320,powder|prickly heat powder|body powder|cooling powder
+Personal care,Sanitary Pads,295,pads|napkins|feminine hygiene|sanitary napkins
+Personal care,Cotton Buds,185,ear buds|earbuds|cotton swabs|kaan saaf
+Personal care,Hand Sanitizer,250,sanitizer|sanitiser|gel sanitizer|alcohol rub
+Personal care,Shaving Razor,260,razor|blade|shaving blade|shaver|ustara
+Personal care,Shaving Foam,490,shaving cream|shaving gel|shave foam
+Personal care,Comb,140,kanghi|kangi|hair brush|hairbrush
+Personal care,Lip Balm,220,lip care|dry lips|lip moisturizer
+Baby care,Baby Wipes,420,wipes|wet wipes|wet tissues|baby tissues
+Baby care,Baby Diapers,1780,diapers|nappies|baby diapers medium|baby diapers large|diaper|bachon ke diaper
+Baby care,Baby Soap,205,baby sabun|infant soap|mild soap|soap
+Baby care,Baby Shampoo,465,infant shampoo|tear free shampoo|shampoo
+Baby care,Baby Powder,360,baby talcum|infant powder|powder
+Baby care,Baby Lotion,485,baby cream|baby oil|infant lotion
+Baby care,Feeding Bottle,600,feeder|milk bottle|baby bottle|nipple
+First aid,First Aid Kit,1550,first aid|medical kit|emergency kit|aid box
+First aid,Bandages,165,bandage|patti|band aid|plaster|dressing|zakham patti
+First aid,Paracetamol,85,fever tablet|painkiller|headache tablet|bukhar ki dawai|sar dard|tablet|medicine|dawai|goli
+First aid,Antiseptic Liquid,340,antiseptic|wound cleaner|disinfectant|zakham|medical liquid
+First aid,Antiseptic Cream,260,ointment|healing cream|burn cream|marham
+First aid,Cotton Roll,175,cotton|ruii|rui|medical cotton|cotton wool
+First aid,Sterile Gauze,290,gauze|gauze pad|patti|wound dressing
+First aid,Medical Tape,195,surgical tape|sticking tape|paper tape|patti tape
+First aid,Thermometer,980,digital thermometer|fever thermometer|bukhar check
+First aid,Face Mask,220,face masks|mask|surgical mask|dust mask
+First aid,Disposable Gloves,340,gloves|medical gloves|latex gloves|dastane
+First aid,ORS Sachets,225,ors|electrolyte|electrolyte sachets|dehydration|rehydration|namkol
+First aid,Saline Solution,180,saline|eye drops|nasal drops|normal saline
+First aid,Cough Syrup,265,khansi|syrup|throat syrup|cold medicine|dawai|sharbat
+First aid,Pain Relief Balm,290,balm|muscle rub|dard ki cream|chest rub|cold balm
+Stationery,Pen,120,ballpoint|ball pen|blue pen|qalam|pens|ballpoint pens
+Stationery,Pencil,155,pencils|pencil pack|lead pencil|kachi pencil
+Stationery,Notebook,195,register|copy|kaapi|notebook a5|diary|pad
+Stationery,Highlighter,425,marker|highlighter set|permanent marker|board marker
+Stationery,Eraser,110,rubber|rabar|eraser pack
+Stationery,Sharpener,90,pencil sharpener|shaper
+Stationery,Ruler,125,scale|foota|futta|ruler 30 cm
+Stationery,Glue Stick,210,glue|gum|gond|adhesive
+Stationery,Scotch Tape,145,clear tape|cellotape|packing tape|tape
+Stationery,Scissors,280,qainchi|kainchi|paper scissors
+Stationery,A4 Paper,1480,paper|kagaz|kaghaz|printing paper|sheets|rim
+Stationery,Color Pencils,520,colors|crayons|colour pencils|sketch pens
+Stationery,File Folder,165,clear folder|file|document folder|envelope
+Kitchen,Aluminum Foil,485,foil|silver foil|aluminium foil|roti wrap
+Kitchen,Cling Film,365,plastic wrap|food wrap|cling wrap
+Kitchen,Food Containers,975,tiffin|lunch box|dabba|storage box|plastic box
+Kitchen,Tea Strainer,210,channi|chalni|chai channi|strainer
+Kitchen,Measuring Cups,570,measuring spoons|kitchen cups|baking cups
+Kitchen,Water Bottle,625,bottle|thermos|flask|sipper|school bottle
+Kitchen,Paper Cups,290,disposable cups|tea cups|disposable plates
+Kitchen,Zip Bags,340,ziplock|freezer bags|storage bags
+Kitchen,Kitchen Knife,420,churi|chhuri|knife|peeler|cutter
+Electronics,USB-C Cable,650,type c cable|usb cable|charging cable|data cable|wire|charger wire
+Electronics,Micro-USB Cable,475,android cable|usb cable|charging wire
+Electronics,Phone Charger,1800,charger|mobile charger|adapter|fast charger|phone charger 20 w
+Electronics,Car Charger,1100,usb car charger|vehicle charger
+Electronics,Earphones,990,handsfree|headset|wired earphones|headphones|earbuds
+Electronics,USB Flash Drive,1480,usb|pendrive|pen drive|flash drive|memory stick
+Electronics,Power Bank,3650,powerbank|portable charger|battery bank
+Electronics,Travel Plug Adapter,750,plug|converter|universal adapter|multiplug|three pin
+Hardware,Electrical Tape,125,insulation tape|black tape|bijli tape|tape
+Hardware,Screwdriver Set,1350,screwdriver|pechkas|paichkas|tools
+Hardware,Measuring Tape,525,inch tape|feeta|measuring tape 5 m
+Hardware,Adjustable Wrench,870,wrench|spanner|pana|paana|tools
+Hardware,Wall Hooks,220,hooks|hanger|adhesive hooks|keel|nails
+Hardware,Super Glue,100,instant glue|magic glue|bond|strong glue
+Hardware,Padlock,685,lock|tala|taala|chabi
+Hardware,Cable Ties,285,zip ties|wire ties|plastic ties
+Hardware,Door Stopper,245,stopper|door wedge
+Hardware,Pliers,720,plas|pilaas|insulated pliers|wire cutter|tools
+Pet supplies,Cat Food,620,billi|kitten food|pet food
+Pet supplies,Dog Food,1080,kutta|puppy food|pet food
+Pet supplies,Cat Litter,1550,litter|cat sand
+Pet supplies,Bird Seed,330,bajra|parinday|bird food|dana
+Pet supplies,Pet Water Bowl,425,pet bowl|food bowl
+Pet supplies,Pet Waste Bags,310,poop bags|dog bags

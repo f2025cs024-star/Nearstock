@@ -1,0 +1,1653 @@
+import {icon} from './icons.js';
+import {
+  createMap, googleMapsDirectionsUrl, fetchRoadRoute, fetchRoadDistances,
+  getGoogleMapsKey, setGoogleMapsKey,
+} from './map.js';
+import {
+  cleanupMotion, animateNavIndicator, animatePageEnter,
+  animateHomeScroll, animateBuyerEnter, animateSellerScroll, animateSellerItems,
+} from './motion.js';
+
+const app = document.querySelector('#app');
+const headerNav = document.querySelector('#header-nav');
+const header = document.querySelector('#header-actions');
+const dialog = document.querySelector('#dialog');
+const toast = document.querySelector('#toast');
+
+let data, activeMap, toastTimer, placeholderTimer;
+let navigation = 0;
+let cleanupFullscreen = null;
+let routeRenderRevision = 0;
+
+const buyer = {
+  term: '',
+  product: null,
+  start: 0,
+  radius: 2000,
+  customOrigin: null,
+  sortBy: 'distance', // 'distance' | 'price'
+  inStockOnly: false,
+  dockOpen: true,
+};
+const seller = {
+  shop: null,
+  query: '',
+  status: '',
+  category: '',
+  sortBy: 'name', // 'name' | 'low-stock' | 'price-desc'
+  view: 'grid',   // 'grid' | 'table'
+  data: null,
+  revision: 0,
+};
+
+const popular = [
+  ['AA Batteries', 'BatteryMedium'],
+  ['Milk', 'Milk'],
+  ['Soap', 'Sparkles'],
+  ['Onion', 'ShoppingBasket'],
+  ['Potato', 'ShoppingBasket'],
+  ['Bread', 'Sandwich'],
+  ['First Aid Kit', 'BriefcaseMedical'],
+];
+
+const categoryShortcuts = [
+  {category: 'Fresh produce', sample: 'Onion', glyph: 'ShoppingBasket', hint: 'Onions, potatoes, tomatoes'},
+  {category: 'Dairy & eggs', sample: 'Milk', glyph: 'Milk', hint: 'Milk, bread, eggs, yogurt'},
+  {category: 'Personal care', sample: 'Soap', glyph: 'Sparkles', hint: 'Soap, shampoo, toothpaste'},
+  {category: 'Groceries', sample: 'Rice', glyph: 'Package', hint: 'Rice, flour, oil, tea'},
+  {category: 'Home cleaning', sample: 'Laundry Detergent', glyph: 'SlidersHorizontal', hint: 'Detergent, dishwash, broom'},
+  {category: 'Household', sample: 'AA Batteries', glyph: 'BatteryMedium', hint: 'Cells, LED bulb, tissues'},
+  {category: 'First aid', sample: 'First Aid Kit', glyph: 'BriefcaseMedical', hint: 'Bandages, paracetamol, ORS'},
+  {category: 'Hardware', sample: 'Electrical Tape', glyph: 'Compass', hint: 'Glue, padlock, tools'},
+];
+
+const safe = value => String(value ?? '').replace(/[&<>"']/g, ch =>
+  ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[ch]);
+const normalize = value => String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+const locationNode = id => data.nodes.find(node => node.id === id);
+const locationName = id => locationNode(id)?.name ?? '';
+const locationLabel = id => {
+  const node = locationNode(id);
+  return node?.area ? `${node.name}, ${node.area}` : node?.name ?? '';
+};
+const tile = name => `<span class="icon-tile">${icon(name)}</span>`;
+const meters = distance => distance < 1000 ? `${Math.round(distance)} m` : `${+(distance / 1000).toFixed(2)} km`;
+const matchDistance = match => match?.roadDistance ?? match?.distance ?? 0;
+const formatDuration = seconds => {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '';
+  const mins = Math.max(1, Math.round(seconds / 60));
+  if (mins >= 60) {
+    const hrs = Math.floor(mins / 60);
+    const rem = mins % 60;
+    return rem ? `~${hrs} hr ${rem} min drive` : `~${hrs} hr drive`;
+  }
+  return `~${mins} min drive`;
+};
+const money = paisa => 'Rs ' + new Intl.NumberFormat('en-PK', {
+  minimumFractionDigits: paisa % 100 ? 2 : 0, maximumFractionDigits: 2,
+}).format(paisa / 100);
+const date = value => value ? new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium', timeStyle: 'short',
+}).format(new Date(value)) : 'No confirmed update';
+const statusOf = quantity => quantity === null ? 'unknown' : quantity === 0 ? 'out' : quantity <= 2 ? 'low' : 'in';
+
+function stockBadge(listing, short = false) {
+  const kind = statusOf(listing.quantity);
+  const label = {
+    unknown: 'Stock unconfirmed',
+    out: 'Out of stock',
+    low: short ? 'Low stock' : `${listing.quantity} in stock`,
+    in: short ? 'In stock' : `${listing.quantity} in stock`,
+  }[kind];
+  return `<span class="badge ${kind}">${icon(({unknown: 'CircleHelp', out: 'Minus', low: 'CircleAlert', in: 'Check'})[kind])}${label}</span>`;
+}
+
+async function api(path, options) {
+  const response = await fetch('/api/' + path, options);
+  const output = await response.json();
+  if (!response.ok) throw new Error(output.error || 'The request failed. Please try again.');
+  return output;
+}
+
+const write = (path, value, method = 'POST') =>
+  api(path, {method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(value)});
+const query = (path, variables) => path + '?' + new URLSearchParams(variables);
+
+function notify(message) {
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 3800);
+}
+
+function isDarkMode() {
+  return document.documentElement.dataset.theme === 'dark';
+}
+
+function toggleTheme() {
+  const nextDark = !isDarkMode();
+  document.documentElement.dataset.theme = nextDark ? 'dark' : 'light';
+  try { localStorage.setItem('nearstock-theme', nextDark ? 'dark' : 'light'); } catch {}
+  const btn = document.querySelector('#theme-toggle');
+  if (btn) {
+    btn.innerHTML = icon(nextDark ? 'Sun' : 'Moon');
+    btn.setAttribute('aria-label', nextDark ? 'Switch to light mode' : 'Switch to dark mode');
+    btn.title = nextDark ? 'Switch to light mode' : 'Switch to dark mode';
+  }
+  activeMap?.setTheme?.(nextDark);
+}
+
+function selectOptions(choices, value) {
+  const groups = new Map();
+  for (const [key, name, area = ''] of choices) {
+    const option = `<option value="${safe(key)}" ${String(value) === String(key) ? 'selected' : ''}>${safe(name)}</option>`;
+    groups.set(area, (groups.get(area) ?? '') + option);
+  }
+  return [...groups].sort(([left], [right]) => left.localeCompare(right)).map(([area, options]) =>
+    area ? `<optgroup label="${safe(area)}">${options}</optgroup>` : options).join('');
+}
+
+function selectField({id, label = '', choices, value, glyph = '', required = false, ariaLabel = ''}) {
+  return `<div class="field">
+    ${label ? `<label for="${id}">${label}</label>` : ''}
+    <div class="input-wrap">${glyph ? icon(glyph) : ''}
+      <select id="${id}" name="${id}" ${ariaLabel ? `aria-label="${safe(ariaLabel)}"` : ''} ${required ? 'required' : ''}>
+        ${selectOptions(choices, value)}
+      </select><span class="select-chevron">${icon('ChevronDown')}</span>
+    </div>
+  </div>`;
+}
+
+const locations = () => data.nodes.filter(node => node.selectable).map(node => [node.id, node.name, node.area]);
+
+function bindFullscreen(shell, button, mapController) {
+  if (!shell || !button) return;
+  let expanded = false;
+  function setExpanded(next) {
+    expanded = next;
+    shell.classList.toggle('is-fullscreen', expanded);
+    document.body.classList.toggle('map-fullscreen-open', expanded);
+    button.classList.toggle('active', expanded);
+    button.setAttribute('aria-pressed', String(expanded));
+    button.innerHTML = expanded ? `${icon('Minimize2')} Exit` : `${icon('Maximize2')} Full screen`;
+    mapController?.setFullscreen?.(expanded);
+  }
+  const onKey = event => {
+    if (event.key === 'Escape' && expanded && !dialog.open) setExpanded(false);
+  };
+  button.addEventListener('click', () => setExpanded(!expanded));
+  window.addEventListener('keydown', onKey);
+  cleanupFullscreen = () => {
+    window.removeEventListener('keydown', onKey);
+    if (expanded) setExpanded(false);
+  };
+}
+
+function currentOriginFor(startId) {
+  return buyer.customOrigin || locationNode(startId);
+}
+
+/* ======================== HOME / LANDING VIEW ======================== */
+
+function renderHome(version) {
+  const areaCount = new Set(data.nodes.map(n => n.area).filter(Boolean)).size || 1;
+  const shopCount = data.shops.length;
+  const productCount = data.products.length;
+  const countsByCategory = new Map();
+  for (const item of data.products) {
+    countsByCategory.set(item.category, (countsByCategory.get(item.category) || 0) + 1);
+  }
+
+  app.innerHTML = `<div class="container landing">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> Live in ${safe(data.neighborhood)} · ${areaCount} neighborhoods</p>
+        <h1>
+          <span class="line-mask"><span class="line-inner">Find it nearby.</span></span>
+          <span class="line-mask"><span class="line-inner">Shop local.</span></span>
+        </h1>
+        <p class="hero-lead">Check live shelf stock at shops within 500 m of your area, compare prices instantly, and follow accurate street-by-street directions.</p>
+        <form class="home-search" id="home-search">
+          ${icon('Search')}
+          <input id="home-query" type="search" maxlength="100" autocomplete="off"
+            role="combobox" aria-autocomplete="list" aria-controls="home-suggestions" aria-expanded="false"
+            placeholder="Search milk, soap, onions, AA batteries…" aria-label="Search for a product">
+          <button type="submit" class="primary">Find nearby ${icon('ArrowRight')}</button>
+          <div class="suggest" id="home-suggestions" role="listbox" aria-label="Matching products" hidden></div>
+        </form>
+        <div class="home-picks">
+          <span>Popular</span>
+          ${popular.slice(0, 5).map(([name, glyph]) =>
+            `<button type="button" class="chip" data-home-pick="${safe(name)}">${icon(glyph)} ${safe(name)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="map-shell hero-map" id="hero-map-shell">
+        <div id="hero-map" class="map-viewport" role="region" aria-label="Interactive Lahore map showing a live route to a local shop"></div>
+        <span class="map-note">${icon('Map')} <span id="hero-map-note">${safe(locationNode(data.defaultNode)?.area || 'Neighborhood')} · Live Map</span></span>
+        <button type="button" class="map-chip hero-expand-btn" id="hero-fullscreen" aria-pressed="false">${icon('Maximize2')} Full screen</button>
+        <div id="map-shop" class="map-shop" hidden></div>
+      </div>
+    </section>
+
+    <section class="metrics-strip" aria-label="Network coverage">
+      <div class="metric-card">
+        <div class="metric-value" data-count="${areaCount}" data-suffix="+">${areaCount}<span>+</span></div>
+        <p class="metric-label">Lahore areas mapped on real roads</p>
+      </div>
+      <div class="metric-card">
+        <div class="metric-value" data-count="${shopCount}">${shopCount}</div>
+        <p class="metric-label">Registered neighborhood shops</p>
+      </div>
+      <div class="metric-card">
+        <div class="metric-value" data-count="${productCount}" data-suffix="+">${productCount}<span>+</span></div>
+        <p class="metric-label">Everyday products in live catalog</p>
+      </div>
+      <div class="metric-card">
+        <div class="metric-value" data-count="500" data-prefix="&lt; " data-suffix=" m">&lt; 500<span> m</span></div>
+        <p class="metric-label">Verified road reach in every area</p>
+      </div>
+    </section>
+
+    <section class="reveal-section" aria-labelledby="cat-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="cat-heading">Browse daily essentials</h2>
+          <p>Jump directly to stocked items in your neighborhood.</p>
+        </div>
+        <a class="text-button" href="#buyer">Open live map ${icon('ArrowRight')}</a>
+      </div>
+      <div class="categories-grid">
+        ${categoryShortcuts.map(cat => `
+          <button type="button" class="category-card" data-home-pick="${safe(cat.sample)}">
+            ${tile(cat.glyph)}
+            <div>
+              <strong>${safe(cat.category)}</strong>
+              <small>${countsByCategory.get(cat.category) || 0} items · ${safe(cat.hint)}</small>
+            </div>
+            <span class="cat-arrow">${icon('ArrowRight')}</span>
+          </button>`).join('')}
+      </div>
+    </section>
+
+    <section class="reveal-section" aria-labelledby="role-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="role-heading">Built for buyers &amp; local shopkeepers</h2>
+          <p>Switch seamlessly between discovering nearby stock and managing your store shelf.</p>
+        </div>
+      </div>
+      <div class="roles-grid">
+        <a class="role-card" href="#buyer">
+          ${tile('ShoppingBasket')}
+          <div>
+            <h3>Buyer Map</h3>
+            <p>Find nearby stock, compare prices, and get real driving directions that match Google Maps.</p>
+            <div class="role-tags">
+              <span>Live Road Routing</span><span>Smart Search</span><span>500 m Radius</span>
+            </div>
+          </div>
+          <span class="role-arrow">${icon('ArrowUpRight')}</span>
+        </a>
+        <a class="role-card" href="#seller">
+          ${tile('Store')}
+          <div>
+            <h3>Seller Hub</h3>
+            <p>Update quantities in one tap, add new items to the catalog, and stay visible to local buyers.</p>
+            <div class="role-tags">
+              <span>Instant Stock Stepper</span><span>Price Control</span><span>Live Sync</span>
+            </div>
+          </div>
+          <span class="role-arrow">${icon('ArrowUpRight')}</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="reveal-section" aria-labelledby="steps-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="steps-heading">How NearStock works</h2>
+          <p>Engineered with a C++ AVL Tree, Dijkstra road graph, and live Google Maps street routing.</p>
+        </div>
+      </div>
+      <div class="steps-grid">
+        <article class="step-card">
+          <span class="step-num">01 / SEARCH</span>
+          <h3>Find any daily essential fast</h3>
+          <p>Type any everyday product or common local keyword — our C++ Trie finds matching items instantly.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-num">02 / COMPARE</span>
+          <h3>Check live stock within 500 m</h3>
+          <p>See exact quantities, prices in PKR, and automatic fallback shops if the closest store is sold out.</p>
+        </article>
+        <article class="step-card">
+          <span class="step-num">03 / NAVIGATE</span>
+          <h3>Follow accurate street routes</h3>
+          <p>Every route follows real Lahore roads from your exact pin and matches Google Maps driving distances.</p>
+        </article>
+      </div>
+    </section>
+  </div>`;
+
+  // Subtle cycling search placeholder on landing
+  const homeInput = document.querySelector('#home-query');
+  const hints = [
+    'Search milk, soap, onions, or bread…',
+    'Search potatoes, tomatoes, rice, or cooking oil…',
+    'Search AA batteries, LED bulb, or paracetamol…',
+    'Search shampoo, toothpaste, or dishwashing liquid…',
+  ];
+  let hintIdx = 0;
+  clearInterval(placeholderTimer);
+  placeholderTimer = setInterval(() => {
+    if (!homeInput?.isConnected) { clearInterval(placeholderTimer); return; }
+    hintIdx = (hintIdx + 1) % hints.length;
+    homeInput.placeholder = hints[hintIdx];
+  }, 3600);
+
+  const homeForm = document.querySelector('#home-search');
+  const homeOptions = document.querySelector('#home-suggestions');
+  let homeSuggestions = [], homeHighlighted = -1, homeSuggestRev = 0, homeTimer;
+
+  const launchBuyerWith = (termOrProduct) => {
+    if (termOrProduct && typeof termOrProduct === 'object') {
+      buyer.product = termOrProduct;
+      buyer.term = termOrProduct.name;
+    } else {
+      buyer.term = String(termOrProduct || '');
+      buyer.product = null;
+    }
+    location.hash = '#buyer';
+  };
+
+  function hideHomeSuggestions() {
+    homeOptions.hidden = true;
+    homeInput.setAttribute('aria-expanded', 'false');
+    homeInput.removeAttribute('aria-activedescendant');
+    homeHighlighted = -1;
+    ++homeSuggestRev;
+    clearTimeout(homeTimer);
+  }
+
+  function showHomeSuggestions(items) {
+    homeSuggestions = items;
+    homeHighlighted = -1;
+    homeInput.removeAttribute('aria-activedescendant');
+    const typed = normalize(homeInput.value);
+    homeOptions.innerHTML = items.map((item, index) => {
+      const alias = typed && !normalize(item.name).includes(typed)
+        ? (item.keywords || []).find(kw => kw === typed || kw.startsWith(typed) || kw.includes(typed)) || ''
+        : '';
+      const meta = alias ? `${safe(item.category)} · matches “${safe(alias)}”` : safe(item.category);
+      return `<button type="button" role="option" aria-selected="false"
+        id="home-suggestion-${index}" data-home-option="${index}" tabindex="-1"><span>${safe(item.name)}</span><small>${meta}</small></button>`;
+    }).join('') || '<p>No matching products.</p>';
+    homeOptions.hidden = false;
+    homeInput.setAttribute('aria-expanded', 'true');
+  }
+
+  homeForm.addEventListener('focusout', event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) hideHomeSuggestions();
+  });
+
+  homeInput.addEventListener('input', () => {
+    hideHomeSuggestions();
+    const q = homeInput.value.trim();
+    if (!q) return;
+    const rev = homeSuggestRev;
+    homeTimer = setTimeout(async () => {
+      try {
+        const items = await api(query('suggestions', {q}));
+        if (version === navigation && rev === homeSuggestRev) showHomeSuggestions(items);
+      } catch {}
+    }, 90);
+  });
+
+  homeInput.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { hideHomeSuggestions(); return; }
+    if (homeOptions.hidden || !homeSuggestions.length) return;
+    if (event.key === 'Enter' && homeHighlighted >= 0) {
+      event.preventDefault();
+      launchBuyerWith(homeSuggestions[homeHighlighted]);
+      return;
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    homeHighlighted = (homeHighlighted < 0 ? (event.key === 'ArrowDown' ? 0 : homeSuggestions.length - 1) :
+      (homeHighlighted + (event.key === 'ArrowDown' ? 1 : -1) + homeSuggestions.length) % homeSuggestions.length);
+    homeOptions.querySelectorAll('button').forEach((btn, idx) => {
+      btn.classList.toggle('active', idx === homeHighlighted);
+      btn.setAttribute('aria-selected', String(idx === homeHighlighted));
+    });
+    homeInput.setAttribute('aria-activedescendant', 'home-suggestion-' + homeHighlighted);
+  });
+
+  homeOptions.addEventListener('pointerdown', event => event.preventDefault());
+  homeOptions.addEventListener('click', event => {
+    const btn = event.target.closest('[data-home-option]');
+    if (btn) launchBuyerWith(homeSuggestions[Number(btn.dataset.homeOption)]);
+  });
+
+  homeForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const val = homeInput.value.trim();
+    if (!val) { location.hash = '#buyer'; return; }
+    const key = normalize(val);
+    let resolved = data.products.find(item => normalize(item.name) === key)
+      ?? data.products.find(item => Array.isArray(item.keywords) && item.keywords.includes(key));
+    if (!resolved) {
+      try {
+        const matches = await api(query('suggestions', {q: val}));
+        if (version !== navigation) return;
+        resolved = matches.find(item => normalize(item.name) === key)
+          ?? matches.find(item => Array.isArray(item.keywords) && item.keywords.includes(key))
+          ?? matches[0]
+          ?? null;
+      } catch {}
+    }
+    hideHomeSuggestions();
+    launchBuyerWith(resolved || val);
+  });
+
+  app.querySelectorAll('[data-home-pick]').forEach(btn =>
+    btn.addEventListener('click', () => launchBuyerWith(btn.dataset.homePick)));
+
+  const viewport = document.querySelector('#hero-map');
+  activeMap = createMap(viewport, data, {
+    start: buyer.start,
+    customOrigin: buyer.customOrigin,
+    hero: true,
+    onStatusChange(status) {
+      const note = document.querySelector('#hero-map-note');
+      if (!note) return;
+      const area = buyer.customOrigin
+        ? `${buyer.customOrigin.area || 'Your location'} · Your location`
+        : (locationNode(buyer.start)?.area || 'Neighborhood');
+      note.textContent = (status.provider === 'google' || status.provider === 'osm')
+        ? `${area} · Google Maps`
+        : area;
+    },
+  });
+  bindFullscreen(document.querySelector('#hero-map-shell'), document.querySelector('#hero-fullscreen'), activeMap);
+  animateHomeScroll(app);
+}
+
+/* ======================== BUYER MAP-FIRST WORKSPACE ======================== */
+
+function renderDirectionsPanel(match, startId) {
+  const directions = document.querySelector('#directions');
+  if (!directions) return;
+  directions.hidden = !match;
+  if (!match) { directions.innerHTML = ''; return; }
+  const origin = currentOriginFor(startId);
+  const gmapsUrl = googleMapsDirectionsUrl(origin, locationNode(match.shop.node), match.shop.name);
+  const shownDistance = matchDistance(match);
+  const durationLabel = formatDuration(match.roadDuration ?? match.roadRoute?.duration);
+  const roadSteps = match.roadRoute?.steps;
+  const routeSource = roadSteps?.length ? 'Live road route' : 'Road estimate';
+
+  const originPrefix = buyer.customOrigin
+    ? `<p class="route-origin-note">From ${safe(buyer.customOrigin.label)} (near ${safe(locationNode(startId)?.area || locationName(startId))})</p>`
+    : '';
+
+  const stepsHtml = roadSteps?.length
+    ? `<ol>${roadSteps.map(step => `<li>${safe(step.text)} · <strong>${meters(step.meters)}</strong></li>`).join('')}</ol>`
+    : match.steps.length
+      ? `<ol>${match.steps.map(step => {
+          const destination = locationName(step.to);
+          const direction = step.road === destination ? step.road : `${step.road} to ${destination}`;
+          return `<li>Follow ${safe(direction)} · <strong>${meters(step.meters)}</strong></li>`;
+        }).join('')}</ol>`
+      : '<p>The shop is right at your selected starting point.</p>';
+
+  directions.innerHTML = `<summary>Directions (${routeSource}) · ${meters(shownDistance)}${durationLabel ? ` · ${durationLabel}` : ''}</summary>
+    ${originPrefix}
+    ${stepsHtml}
+    ${gmapsUrl ? `<p class="gmaps-route-link"><a class="text-button" href="${safe(gmapsUrl)}" target="_blank" rel="noopener noreferrer">${icon('ExternalLink')} Open turn-by-turn in Google Maps</a></p>` : ''}`;
+}
+
+function resultCard(match, label, chosen, startId, index, loadingRoad = false) {
+  const {shop, listing} = match;
+  const distance = matchDistance(match);
+  const eta = formatDuration(match.roadDuration ?? match.roadRoute?.duration);
+  const tel = shop.phone.replace(/[^\d+]/g, '');
+  const hasPhone = /[1-9]/.test(tel);
+  const gmapsUrl = googleMapsDirectionsUrl(currentOriginFor(startId), locationNode(shop.node), shop.name);
+  return `<article class="result-card ${chosen ? 'selected' : ''}" data-shop-card="${shop.id}" data-node="${shop.node}" style="--i:${index}">
+    <p class="result-label"><span>${label}</span><span>${money(listing.price)}</span></p>
+    <div class="result-main">
+      ${tile('Store')}
+      <div class="result-title">
+        <h3>${safe(shop.name)}</h3>
+        <p>${safe(locationLabel(shop.node))}</p>
+      </div>
+      <div class="result-metric">
+        <span class="result-distance ${loadingRoad && match.roadDistance == null ? 'is-loading' : ''}">${meters(distance)}</span>
+        ${eta ? `<span class="result-eta">${eta}</span>` : ''}
+      </div>
+    </div>
+    <div class="result-actions">
+      ${stockBadge(listing)}
+      <div class="card-links">
+        ${hasPhone ? `<a class="text-button" href="tel:${safe(tel)}">${icon('Phone')} Call</a>` : ''}
+        ${gmapsUrl ? `<a class="text-button" href="${safe(gmapsUrl)}" target="_blank" rel="noopener noreferrer">${icon('ExternalLink')} Maps</a>` : ''}
+        <button type="button" class="text-button" data-route="${shop.id}" aria-pressed="${chosen}">${icon('Route')} Route</button>
+      </div>
+    </div>
+    <p class="result-detail">${icon('Clock3')} ${listing.updated ? 'Updated ' + safe(date(listing.updated)) : 'Unconfirmed stock'}</p>
+  </article>`;
+}
+
+function compareMatches(left, right) {
+  if (buyer.sortBy === 'price') {
+    return left.listing.price - right.listing.price ||
+      matchDistance(left) - matchDistance(right) ||
+      left.shop.id - right.shop.id;
+  }
+  return matchDistance(left) - matchDistance(right) ||
+    left.listing.price - right.listing.price ||
+    left.shop.id - right.shop.id;
+}
+
+function renderHud(match, start) {
+  const hud = document.querySelector('#map-hud');
+  if (!hud) return;
+  if (!match) { hud.hidden = true; return; }
+  const startText = buyer.customOrigin ? buyer.customOrigin.label : locationName(start);
+  const eta = formatDuration(match.roadDuration ?? match.roadRoute?.duration);
+  hud.innerHTML = `<span class="hud-dot"></span>
+    <span>${safe(startText)}</span><span class="hud-sep">→</span><strong>${safe(match.shop.name)}</strong>
+    <span class="hud-sep">·</span><span class="hud-dist">${meters(matchDistance(match))}</span>
+    ${eta ? `<span class="hud-sep">·</span><span>${eta}</span>` : ''}`;
+  hud.hidden = false;
+}
+
+let lastBuyerResult = null;
+let lastBuyerStart = 0;
+
+function showResults(result, start, selected = null, fetchLiveRoute = true, userPicked = false) {
+  lastBuyerResult = result;
+  lastBuyerStart = start;
+
+  const uniqueAll = [];
+  const seenIds = new Set();
+  for (const item of [result.nearest, ...result.available]) {
+    if (item && !seenIds.has(item.shop.id)) {
+      seenIds.add(item.shop.id);
+      uniqueAll.push(item);
+    }
+  }
+  const filtered = buyer.inStockOnly
+    ? uniqueAll.filter(item => (item.listing.quantity || 0) > 0)
+    : uniqueAll;
+  filtered.sort(compareMatches);
+
+  const defaultSelected = filtered.find(item => (item.listing.quantity || 0) > 0)?.shop.id ?? filtered[0]?.shop.id;
+  const activeSelected = selected && filtered.some(item => item.shop.id === selected) ? selected : defaultSelected;
+  const match = filtered.find(item => item.shop.id === activeSelected) || null;
+
+  const results = document.querySelector('#results');
+  const titleEl = document.querySelector('#results-item');
+  if (titleEl) {
+    titleEl.innerHTML = `${safe(result.product.name)} <span>(${filtered.length} ${filtered.length === 1 ? 'shop' : 'shops'})</span>`;
+  }
+
+  results.innerHTML = filtered.length ? filtered.map((item, idx) => {
+    let label = 'More shops with stock';
+    if (idx === 0) label = buyer.sortBy === 'price' ? 'Best price nearby' : 'Closest shop';
+    else if (idx === 1 && !(filtered[0].listing.quantity > 0)) label = 'Closest alternative with stock';
+    else if (!(item.listing.quantity > 0)) label = 'Out of stock';
+    return resultCard(item, label, item.shop.id === activeSelected, start, idx, fetchLiveRoute);
+  }).join('') : `<div class="empty-state">${tile('MapPin')}<h3>No matching shops</h3>
+    <p>${buyer.inStockOnly ? 'No shop in this radius reports stock. Try turning off “In stock” or widening the radius.' : 'No reachable shop lists this product within the selected radius.'}</p></div>`;
+
+  activeMap.update({start, nearest: result.nearest, match, roadRoute: match?.roadRoute || null, customOrigin: buyer.customOrigin});
+  renderDirectionsPanel(match, start);
+  renderHud(match, start);
+
+  // Bind card selection + Card <-> Map Pin hover spotlight
+  results.querySelectorAll('[data-shop-card]').forEach(card => {
+    const shopId = Number(card.dataset.shopCard);
+    const nodeId = Number(card.dataset.node);
+    card.addEventListener('pointerenter', () => activeMap?.highlightShop?.(nodeId));
+    card.addEventListener('pointerleave', () => activeMap?.highlightShop?.(null));
+    card.addEventListener('click', event => {
+      if (event.target.closest('a')) return;
+      showResults(result, start, shopId, true, true);
+      if (event.target.closest('[data-route]')) {
+        document.querySelector('#directions').open = true;
+      }
+    });
+  });
+
+  if (fetchLiveRoute && uniqueAll.length) {
+    const version = navigation;
+    const rev = ++routeRenderRevision;
+    const origin = currentOriginFor(start);
+    const destNodes = uniqueAll.map(item => locationNode(item.shop.node)).filter(Boolean);
+    const selectedDest = match ? locationNode(match.shop.node) : null;
+
+    Promise.all([
+      fetchRoadDistances(origin, destNodes),
+      selectedDest ? fetchRoadRoute(origin, selectedDest) : Promise.resolve(null),
+    ]).then(([distMap, selectedRoute]) => {
+      if (version !== navigation || rev !== routeRenderRevision) return;
+      let updated = false;
+      for (const item of uniqueAll) {
+        const entry = distMap.get(item.shop.node);
+        if (entry && Number.isFinite(entry.distance)) {
+          if (item.roadDistance !== entry.distance) updated = true;
+          item.roadDistance = entry.distance;
+          item.roadDuration = entry.duration;
+        }
+      }
+      if (match && selectedRoute) {
+        match.roadDistance = selectedRoute.distance;
+        match.roadDuration = selectedRoute.duration;
+        match.roadRoute = selectedRoute;
+        updated = true;
+      }
+      if (!updated) {
+        // Clear shimmer class even if distances matched cached values
+        results.querySelectorAll('.result-distance.is-loading').forEach(el => el.classList.remove('is-loading'));
+        return;
+      }
+
+      uniqueAll.sort((a, b) => matchDistance(a) - matchDistance(b) || a.listing.price - b.listing.price || a.shop.id - b.shop.id);
+      if (uniqueAll.length) result.nearest = uniqueAll[0];
+      result.available.sort((a, b) => matchDistance(a) - matchDistance(b) || a.listing.price - b.listing.price || a.shop.id - b.shop.id);
+
+      const nextList = (buyer.inStockOnly ? uniqueAll.filter(i => (i.listing.quantity || 0) > 0) : uniqueAll).slice().sort(compareMatches);
+      const nextSelected = userPicked
+        ? activeSelected
+        : (nextList.find(i => (i.listing.quantity || 0) > 0)?.shop.id ?? nextList[0]?.shop.id);
+      const nextMatch = nextList.find(i => i.shop.id === nextSelected);
+      if (nextMatch && !nextMatch.roadRoute) {
+        fetchRoadRoute(origin, locationNode(nextMatch.shop.node)).then(route => {
+          if (version !== navigation || rev !== routeRenderRevision) return;
+          if (route) {
+            nextMatch.roadDistance = route.distance;
+            nextMatch.roadDuration = route.duration;
+            nextMatch.roadRoute = route;
+          }
+          showResults(result, start, nextSelected, false, userPicked);
+        });
+      } else {
+        showResults(result, start, nextSelected, false, userPicked);
+      }
+    });
+  }
+}
+
+function renderBuyer(version) {
+  app.innerHTML = `<div class="buyer-workspace" id="buyer-workspace">
+    <div class="buyer-map-canvas">
+      <div id="buyer-map" class="map-viewport" role="region" aria-label="Interactive Lahore road map"></div>
+    </div>
+
+    <button type="button" class="dock-reopen" id="dock-reopen" ${buyer.dockOpen ? 'hidden' : ''}>
+      ${icon('PanelLeftOpen')} Search &amp; shops
+    </button>
+
+    <aside class="buyer-dock ${buyer.dockOpen ? '' : 'collapsed'}" id="buyer-dock" aria-label="Product search and nearby shops">
+      <div class="dock-head">
+        <div class="dock-title-row">
+          <div>
+            <h1>Find nearby stock</h1>
+            <p class="dock-sub">Live road distances · Click anywhere on map to pin</p>
+          </div>
+          <button type="button" class="icon-button dock-collapse-btn" id="dock-collapse" title="Collapse panel" aria-label="Collapse search panel">
+            ${icon('PanelLeftClose')}
+          </button>
+        </div>
+
+        <form class="dock-form" id="buyer-search">
+          <div class="dock-search-row">
+            <div class="field" id="product-field">
+              <div class="input-wrap">${icon('Search')}
+                <input id="product" placeholder="Search milk, soap, onions, batteries…" value="${safe(buyer.term)}" maxlength="100"
+                  autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="suggestions" aria-expanded="false" aria-label="Product" required>
+              </div>
+              <div class="suggest" id="suggestions" role="listbox" aria-label="Matching products" hidden></div>
+            </div>
+            <button class="primary" type="submit">Search</button>
+          </div>
+
+          <div class="dock-controls-row">
+            ${selectField({id: 'start', value: buyer.start, choices: locations(), glyph: 'MapPin', ariaLabel: 'Starting point'})}
+            ${selectField({id: 'radius', value: buyer.radius, ariaLabel: 'Search radius',
+              choices: [[300, '300 m'], [500, '500 m'], [1000, '1 km'], [2000, '2 km'], [5000, '5 km'], [10000, '10 km']]})}
+            <button type="button" class="dock-locate-btn" id="use-my-location" title="Use my live GPS location" aria-label="Use my current location">
+              ${icon('LocateFixed')}
+            </button>
+          </div>
+
+          <div class="dock-picks">
+            ${popular.map(([name, glyph]) =>
+              `<button type="button" class="chip" data-pick="${safe(name)}">${icon(glyph)} ${safe(name)}</button>`).join('')}
+          </div>
+          <p id="search-message" class="inline-message" role="status" hidden></p>
+        </form>
+      </div>
+
+      <div class="results-bar">
+        <div class="results-bar-title" id="results-item">Nearby shops</div>
+        <div class="filter-pills">
+          <button type="button" class="mini-pill ${buyer.sortBy === 'price' ? 'active' : ''}" id="toggle-sort" title="Toggle sort by closest or lowest price">
+            ${icon('ArrowUpDown')} <span id="sort-label">${buyer.sortBy === 'price' ? 'Price' : 'Closest'}</span>
+          </button>
+          <button type="button" class="mini-pill ${buyer.inStockOnly ? 'active' : ''}" id="toggle-instock" aria-pressed="${buyer.inStockOnly}">
+            ${icon('Check')} In stock
+          </button>
+        </div>
+      </div>
+
+      <div id="results" class="results-scroll" aria-live="polite">
+        <div class="empty-state">${tile('Search')}<h3>Search for any item</h3><p>Enter a product name to see live stock at nearby shops.</p></div>
+      </div>
+
+      <details class="route-steps" id="directions" hidden></details>
+    </aside>
+
+    <div class="map-toolbar">
+      <button type="button" class="map-chip" id="map-my-location" title="Pin my current GPS location">${icon('LocateFixed')} My location</button>
+      <button type="button" class="map-chip" id="toggle-satellite" aria-pressed="false">${icon('Map')} Satellite</button>
+      <button type="button" class="map-chip" id="map-all-lahore" title="View all 34 Lahore areas">${icon('Globe')} Full Lahore</button>
+      <button type="button" class="map-chip" id="buyer-fullscreen" aria-pressed="false">${icon('Maximize2')} Full screen</button>
+    </div>
+
+    <div class="map-controls">
+      <button type="button" class="icon-button" aria-label="Zoom in" data-zoom="0.25">${icon('Plus')}</button>
+      <button type="button" class="icon-button" aria-label="Zoom out" data-zoom="-0.25">${icon('Minus')}</button>
+    </div>
+
+    <div class="map-hud" id="map-hud" hidden></div>
+  </div>`;
+
+  const text = document.querySelector('#product');
+  const form = document.querySelector('#buyer-search');
+  const resultDiv = document.querySelector('#results');
+  const options = document.querySelector('#suggestions');
+  const problem = document.querySelector('#search-message');
+  const start = document.querySelector('#start');
+  const radius = document.querySelector('#radius');
+  const satBtn = document.querySelector('#toggle-satellite');
+  const allLahoreBtn = document.querySelector('#map-all-lahore');
+  const gmapsBtn = document.querySelector('#gmaps-config');
+  const gmapsLabel = document.querySelector('#gmaps-btn-label');
+  const dock = document.querySelector('#buyer-dock');
+  const reopenBtn = document.querySelector('#dock-reopen');
+  const locateBtns = [document.querySelector('#use-my-location'), document.querySelector('#map-my-location')].filter(Boolean);
+
+  function setDockOpen(open) {
+    buyer.dockOpen = open;
+    dock.classList.toggle('collapsed', !open);
+    reopenBtn.hidden = open;
+    activeMap?.setDockOpen?.(open);
+  }
+  document.querySelector('#dock-collapse').addEventListener('click', () => setDockOpen(false));
+  reopenBtn.addEventListener('click', () => setDockOpen(true));
+
+  document.querySelector('#toggle-sort').addEventListener('click', event => {
+    buyer.sortBy = buyer.sortBy === 'distance' ? 'price' : 'distance';
+    event.currentTarget.classList.toggle('active', buyer.sortBy === 'price');
+    document.querySelector('#sort-label').textContent = buyer.sortBy === 'price' ? 'Price' : 'Closest';
+    if (lastBuyerResult) showResults(lastBuyerResult, lastBuyerStart, null, false, false);
+  });
+  document.querySelector('#toggle-instock').addEventListener('click', event => {
+    buyer.inStockOnly = !buyer.inStockOnly;
+    event.currentTarget.classList.toggle('active', buyer.inStockOnly);
+    event.currentTarget.setAttribute('aria-pressed', String(buyer.inStockOnly));
+    if (lastBuyerResult) showResults(lastBuyerResult, lastBuyerStart, null, false, false);
+  });
+
+  async function setCustomStart(lat, lng, label) {
+    try {
+      const nearest = await api(query('nearest-node', {lat: lat.toFixed(6), lng: lng.toFixed(6)}));
+      if (version !== navigation) return;
+      buyer.start = nearest.node.id;
+      start.value = String(nearest.node.id);
+      buyer.customOrigin = {lat, lng, label, area: nearest.node.area, snapMeters: nearest.meters};
+      const away = nearest.meters > 15000
+        ? `outside Lahore — matched nearest area ${nearest.node.area}`
+        : `near ${nearest.node.name}, ${nearest.node.area}`;
+      notify(`${label} set ${away}.`);
+      if (text.value.trim()) search();
+      else activeMap.update({start: buyer.start, customOrigin: buyer.customOrigin});
+    } catch (error) {
+      if (version === navigation) notify(error.message);
+    }
+  }
+
+  function detectMyLocation() {
+    if (!navigator.geolocation) {
+      notify('Geolocation is not supported in this browser. Click anywhere on the map instead.');
+      return;
+    }
+    locateBtns.forEach(btn => { btn.disabled = true; });
+    notify('Locating you…');
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        locateBtns.forEach(btn => { btn.disabled = false; });
+        if (version !== navigation) return;
+        setCustomStart(position.coords.latitude, position.coords.longitude, 'Your location');
+      },
+      error => {
+        locateBtns.forEach(btn => { btn.disabled = false; });
+        if (version !== navigation) return;
+        const msg = error.code === 1
+          ? 'Location permission blocked. Allow GPS or click anywhere on the map.'
+          : 'Could not get GPS fix. Click anywhere on the map to pin your spot.';
+        notify(msg);
+      },
+      {enableHighAccuracy: true, timeout: 10000, maximumAge: 60000}
+    );
+  }
+
+  activeMap = createMap(document.querySelector('#buyer-map'), data, {
+    start: buyer.start,
+    customOrigin: buyer.customOrigin,
+    dockOpen: buyer.dockOpen,
+    onMapPick({lat, lng}) {
+      if (version !== navigation) return;
+      setCustomStart(lat, lng, 'Pinned location');
+    },
+    onStatusChange(status) {
+      const isReal = status.provider === 'osm' || status.provider === 'google';
+      if (satBtn) {
+        satBtn.hidden = !isReal;
+        satBtn.classList.toggle('active', Boolean(status.satellite));
+        satBtn.setAttribute('aria-pressed', String(Boolean(status.satellite)));
+      }
+      if (allLahoreBtn) allLahoreBtn.hidden = !isReal;
+      if (gmapsBtn) {
+        gmapsBtn.classList.toggle('active', status.provider === 'google');
+      }
+      if (gmapsLabel) {
+        gmapsLabel.textContent = status.provider === 'google' ? 'Google Maps' : 'Use Google Maps';
+      }
+    },
+  });
+  bindFullscreen(document.querySelector('#buyer-workspace'), document.querySelector('#buyer-fullscreen'), activeMap);
+  app.querySelectorAll('[data-zoom]').forEach(button =>
+    button.addEventListener('click', () => activeMap.zoom(Number(button.dataset.zoom))));
+  satBtn?.addEventListener('click', () => activeMap.toggleSatellite());
+  allLahoreBtn?.addEventListener('click', () => activeMap.fitAllLahore());
+  locateBtns.forEach(btn => btn.addEventListener('click', detectMyLocation));
+  gmapsBtn?.addEventListener('click', () => openGoogleMapsModal(() => {
+    activeMap?.reloadProvider?.();
+    if (lastBuyerResult) showResults(lastBuyerResult, lastBuyerStart, null, true, false);
+  }));
+
+  let suggestions = [], highlighted = -1, suggestRevision = 0, searchRevision = 0, timer;
+  const current = () => version === navigation;
+
+  function hideSuggestions() {
+    options.hidden = true;
+    text.setAttribute('aria-expanded', 'false');
+    text.removeAttribute('aria-activedescendant');
+    highlighted = -1;
+    ++suggestRevision;
+    clearTimeout(timer);
+  }
+
+  function matchedKeywordFor(item, queryText) {
+    const q = normalize(queryText);
+    if (!q || normalize(item.name).includes(q)) return '';
+    return (item.keywords || []).find(kw => kw === q || kw.startsWith(q) || kw.includes(q)) || '';
+  }
+
+  function showSuggestions(items) {
+    suggestions = items;
+    highlighted = -1;
+    text.removeAttribute('aria-activedescendant');
+    const typed = text.value.trim();
+    options.innerHTML = items.map((item, index) => {
+      const alias = matchedKeywordFor(item, typed);
+      const meta = alias ? `${safe(item.category)} · matches “${safe(alias)}”` : safe(item.category);
+      return `<button type="button" role="option" aria-selected="false"
+        id="suggestion-${index}" data-option="${index}" tabindex="-1"><span>${safe(item.name)}</span><small>${meta}</small></button>`;
+    }).join('') || '<p>No matching products.</p>';
+    options.hidden = false;
+    text.setAttribute('aria-expanded', 'true');
+  }
+
+  async function search(product) {
+    buyer.start = Number(start.value);
+    buyer.radius = Number(radius.value);
+    buyer.term = product?.name ?? text.value;
+    const request = ++searchRevision;
+    problem.hidden = true;
+    if (!buyer.term.trim()) return;
+    try {
+      const key = normalize(buyer.term);
+      product ??= [buyer.product, ...data.products].find(item => item && normalize(item.name) === key);
+      product ??= data.products.find(item => Array.isArray(item.keywords) && item.keywords.includes(key));
+      if (!product) {
+        const matches = await api(query('suggestions', {q: buyer.term.trim()}));
+        if (!current() || request !== searchRevision) return;
+        product = matches.find(item => normalize(item.name) === key)
+          ?? matches.find(item => Array.isArray(item.keywords) && item.keywords.includes(key))
+          ?? (matches.length === 1 ? matches[0] : null);
+        if (!product) {
+          showSuggestions(matches);
+          problem.textContent = matches.length ? 'Select the product you want from the matching list.' :
+            'That product is not in the catalog. Try another name.';
+          problem.hidden = false;
+          text.focus();
+          return;
+        }
+      }
+      buyer.product = product;
+      buyer.term = product.name;
+      text.value = product.name;
+      hideSuggestions();
+      resultDiv.setAttribute('aria-busy', 'true');
+      const origin = buyer.start;
+      const queryRadius = buyer.customOrigin
+        ? Math.min(50000, buyer.radius + Math.round(buyer.customOrigin.snapMeters || 0))
+        : buyer.radius;
+      const result = await api(query('search', {product: product.id, node: origin, radius: queryRadius}));
+      if (current() && request === searchRevision) showResults(result, origin);
+    } catch (error) {
+      if (current() && request === searchRevision) {
+        problem.textContent = error.message;
+        problem.hidden = false;
+      }
+    } finally {
+      if (current() && request === searchRevision) resultDiv.removeAttribute('aria-busy');
+    }
+  }
+
+  form.addEventListener('submit', event => { event.preventDefault(); hideSuggestions(); search(); });
+  document.querySelector('#product-field').addEventListener('focusout', event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) hideSuggestions();
+  });
+  text.addEventListener('input', () => {
+    ++searchRevision;
+    resultDiv.removeAttribute('aria-busy');
+    buyer.term = text.value;
+    buyer.product = null;
+    problem.hidden = true;
+    hideSuggestions();
+    const request = suggestRevision;
+    if (!text.value.trim()) return;
+    timer = setTimeout(async () => {
+      try {
+        const items = await api(query('suggestions', {q: text.value.trim()}));
+        if (current() && request === suggestRevision) showSuggestions(items);
+      } catch (error) {
+        if (current() && request === suggestRevision) notify(error.message);
+      }
+    }, 100);
+  });
+  text.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { hideSuggestions(); return; }
+    if (options.hidden || !suggestions.length) return;
+    if (event.key === 'Enter' && highlighted >= 0) {
+      event.preventDefault();
+      search(suggestions[highlighted]);
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    highlighted = (highlighted < 0 ? (event.key === 'ArrowDown' ? 0 : suggestions.length - 1) :
+      (highlighted + (event.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length);
+    options.querySelectorAll('button').forEach((button, index) => {
+      button.classList.toggle('active', index === highlighted);
+      button.setAttribute('aria-selected', String(index === highlighted));
+    });
+    text.setAttribute('aria-activedescendant', 'suggestion-' + highlighted);
+  });
+  options.addEventListener('pointerdown', event => event.preventDefault());
+  options.addEventListener('click', event => {
+    const button = event.target.closest('[data-option]');
+    if (button) search(suggestions[Number(button.dataset.option)]);
+  });
+  app.querySelectorAll('[data-pick]').forEach(button => button.addEventListener('click', () => {
+    const item = data.products.find(product => product.name === button.dataset.pick);
+    if (item) search(item);
+  }));
+  start.addEventListener('change', () => {
+    buyer.start = Number(start.value);
+    buyer.customOrigin = null;
+    if (text.value.trim()) search();
+    else activeMap.update({start: buyer.start, customOrigin: null});
+  });
+  radius.addEventListener('change', () => {
+    buyer.radius = Number(radius.value);
+    if (text.value.trim()) search();
+  });
+  if (buyer.term) search(buyer.product);
+  animateBuyerEnter(app);
+}
+
+/* ======================== SELLER COMMAND STUDIO ======================== */
+
+function renderInventory() {
+  const container = document.querySelector('#inventory-data');
+  const inventory = seller.data;
+  if (!inventory || !container) return;
+  const search = normalize(seller.query);
+  const rows = inventory.rows.filter(({product, listing}) => {
+    const matchesQuery = !search || normalize(product.name + ' ' + product.category + ' ' + (product.keywords || []).join(' ')).includes(search);
+    const st = statusOf(listing.quantity);
+    const matchesStatus = !seller.status
+      || (seller.status === 'alert' ? (st === 'out' || st === 'low') : st === seller.status);
+    const matchesCategory = !seller.category || product.category === seller.category;
+    return matchesQuery && matchesStatus && matchesCategory;
+  });
+
+  if (seller.sortBy === 'low-stock') {
+    rows.sort((a, b) => (a.listing.quantity ?? -1) - (b.listing.quantity ?? -1) || a.product.name.localeCompare(b.product.name));
+  } else if (seller.sortBy === 'price-desc') {
+    rows.sort((a, b) => b.listing.price - a.listing.price || a.product.name.localeCompare(b.product.name));
+  } else {
+    rows.sort((a, b) => a.product.name.localeCompare(b.product.name));
+  }
+
+  const countLabel = document.querySelector('#inv-showing-count');
+  if (countLabel) {
+    countLabel.textContent = `Showing ${rows.length} of ${inventory.rows.length} items${seller.category ? ` in ${seller.category}` : ''}`;
+  }
+
+  if (!rows.length) {
+    container.innerHTML = `<div class="empty-state">${tile('Package')}<h3>${inventory.rows.length ? 'No matching products' : 'No products listed yet'}</h3>
+      <p>${inventory.rows.length ? 'Try clearing a filter or searching another product name.' : 'Add your first product to make it visible to nearby buyers.'}</p></div>`;
+    return;
+  }
+
+  if (seller.view === 'grid') {
+    container.innerHTML = `<div class="inv-grid">${rows.map(({product, listing}) => {
+      const kind = statusOf(listing.quantity);
+      const qty = listing.quantity;
+      const pct = qty === null ? 0 : Math.min(100, Math.round((qty / 25) * 100));
+      const needsRestock = kind === 'out' || kind === 'low';
+      return `<article class="inv-card ${kind === 'out' ? 'is-out' : ''}">
+        <div class="inv-card-top">
+          <div class="inv-card-title">
+            <strong>${safe(product.name)}</strong>
+            <small>${safe(product.category)}</small>
+          </div>
+          <span class="inv-card-price">${money(listing.price)}</span>
+        </div>
+        <div class="inv-stock-bar"><div class="inv-stock-fill ${kind}" style="width:${pct}%"></div></div>
+        <div class="inv-card-mid">
+          ${stockBadge(listing, false)}
+          <span class="qty-stepper">
+            <button type="button" class="qty-btn" data-step="-1" data-pid="${product.id}" aria-label="Decrease ${safe(product.name)}">−</button>
+            <span class="qty-val">${qty ?? '—'}</span>
+            <button type="button" class="qty-btn" data-step="1" data-pid="${product.id}" aria-label="Increase ${safe(product.name)}">+</button>
+          </span>
+        </div>
+        <div class="inv-card-foot">
+          <span class="inv-card-time">${icon('Clock3')} ${listing.updated ? safe(date(listing.updated)) : 'Unconfirmed'}</span>
+          <div class="inv-card-actions">
+            ${needsRestock ? `<button type="button" class="restock-btn" data-step="10" data-pid="${product.id}">+10 Restock</button>` : ''}
+            <button type="button" class="secondary" style="min-height:30px;padding:4px 10px;font-size:11.5px" data-edit="${product.id}">${icon('Pencil')} Edit</button>
+          </div>
+        </div>
+      </article>`;
+    }).join('')}</div>`;
+  } else {
+    container.innerHTML = `<div class="table-wrap"><table class="seller-table" aria-label="Shop inventory" role="table">
+      <thead role="rowgroup"><tr role="row"><th scope="col">Product</th><th scope="col">Quantity</th><th scope="col">Price</th>
+        <th scope="col">Status</th><th scope="col">Last updated</th><th scope="col">Actions</th></tr></thead>
+      <tbody role="rowgroup">${rows.map(({product, listing}) => {
+        const kind = statusOf(listing.quantity);
+        const needsRestock = kind === 'out' || kind === 'low';
+        return `<tr role="row">
+          <td role="cell"><strong>${safe(product.name)}</strong><small>${safe(product.category)}</small></td>
+          <td role="cell" data-mobile-label="Qty">
+            <span class="qty-stepper">
+              <button type="button" class="qty-btn" data-step="-1" data-pid="${product.id}" aria-label="Decrease ${safe(product.name)}">−</button>
+              <span class="qty-val">${listing.quantity ?? '—'}</span>
+              <button type="button" class="qty-btn" data-step="1" data-pid="${product.id}" aria-label="Increase ${safe(product.name)}">+</button>
+            </span>
+          </td>
+          <td role="cell" class="tabular">${money(listing.price)}</td>
+          <td role="cell">${stockBadge(listing, true)}</td>
+          <td role="cell" data-mobile-label="${listing.updated ? 'Updated' : ''}">${safe(date(listing.updated))}</td>
+          <td role="cell">
+            <div class="inv-card-actions" style="justify-content:flex-end">
+              ${needsRestock ? `<button type="button" class="restock-btn" data-step="10" data-pid="${product.id}">+10</button>` : ''}
+              <button type="button" class="secondary" style="min-height:32px;padding:5px 10px;font-size:12px" data-edit="${product.id}">${icon('Pencil')} Edit</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('')}</tbody></table></div>`;
+  }
+
+  container.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => {
+    const row = inventory.rows.find(item => item.product.id === Number(button.dataset.edit));
+    if (row) openListing(row);
+  }));
+
+  container.querySelectorAll('[data-step]').forEach(button => button.addEventListener('click', async () => {
+    const pid = Number(button.dataset.pid);
+    const delta = Number(button.dataset.step);
+    const row = inventory.rows.find(item => item.product.id === pid);
+    if (!row) return;
+    const nextQty = Math.max(0, (row.listing.quantity ?? 0) + delta);
+    button.disabled = true;
+    try {
+      await write('inventory', {
+        shop: seller.shop,
+        product: pid,
+        name: row.product.name,
+        category: row.product.category,
+        quantity: nextQty,
+        price: row.listing.price,
+      });
+      await loadSeller(seller.shop, navigation, true);
+      notify(`${row.product.name} stock updated to ${nextQty}.`);
+    } catch (error) {
+      notify(error.message);
+      button.disabled = false;
+    }
+  }));
+
+  animateSellerItems(container);
+}
+
+function renderSeller(skipHeroAnim = false) {
+  const inventory = seller.data;
+  const rows = inventory?.rows ?? [];
+  const shop = inventory?.shop;
+
+  const totalCount = rows.length;
+  const inStockCount = rows.filter(r => (r.listing.quantity || 0) > 0).length;
+  const lowCount = rows.filter(r => statusOf(r.listing.quantity) === 'low').length;
+  const outCount = rows.filter(r => r.listing.quantity === 0).length;
+  const unknownCount = rows.filter(r => r.listing.quantity === null).length;
+  const alertCount = lowCount + outCount;
+  const healthPct = totalCount ? Math.round((inStockCount / totalCount) * 100) : 0;
+  const totalValuePKR = Math.round(rows.reduce((sum, r) => sum + ((r.listing.quantity || 0) * r.listing.price) / 100, 0));
+
+  const catCounts = new Map();
+  for (const r of rows) {
+    catCounts.set(r.product.category, (catCounts.get(r.product.category) || 0) + 1);
+  }
+  const topCategories = [...catCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const maxCat = topCategories[0]?.[1] || 1;
+
+  const ringRadius = 23;
+  const ringCirc = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCirc * (1 - healthPct / 100);
+
+  app.innerHTML = `<div class="container seller-studio">
+    <section class="seller-hero">
+      <div class="seller-hero-main">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> ${shop ? 'Live on NearStock Map' : 'Seller Hub'}</p>
+        <h1>${shop ? safe(shop.name) : 'Manage your neighborhood shop'}</h1>
+        ${shop ? `<div class="seller-meta-row">
+          <span class="meta-pill">${icon('MapPin')} ${safe(locationLabel(shop.node))}</span>
+          <span class="meta-pill">${icon('Tag')} ${safe(shop.category)}</span>
+          <span class="meta-pill">${icon('User')} ${safe(shop.owner)}</span>
+          ${shop.phone && /[1-9]/.test(shop.phone) ? `<span class="meta-pill">${icon('Phone')} ${safe(shop.phone)}</span>` : ''}
+        </div>` : '<p style="margin-top:8px;color:var(--muted);font-size:14px">Register a shop to publish real-time inventory to nearby buyers.</p>'}
+        <div class="seller-hero-actions">
+          ${shop ? `<button type="button" class="primary" id="hero-add-listing">${icon('Plus')} Add product</button>` : ''}
+          ${shop ? `<button type="button" class="secondary" id="view-on-map">${icon('Map')} View on Buyer Map</button>` : ''}
+          ${shop ? `<button type="button" class="secondary" id="edit-shop">${icon('Pencil')} Shop details</button>` : ''}
+          <button type="button" class="secondary" id="register-shop">${icon('Store')} Register new shop</button>
+        </div>
+      </div>
+
+      <div class="seller-switcher-box">
+        ${selectField({id: 'select-shop', label: 'Switch active store', value: seller.shop,
+          choices: data.shops.length ? data.shops.map(item => [item.id, item.name, locationNode(item.node)?.area]) : [['', 'No shops registered']], glyph: 'Store'})}
+        <p class="switcher-note">Manage any of the <strong>${data.shops.length}</strong> registered Lahore stores. Stock changes reflect live in buyer searches immediately.</p>
+      </div>
+    </section>
+
+    <section class="seller-kpis" aria-label="Store performance metrics">
+      <button type="button" class="seller-kpi is-clickable" data-kpi-status="">
+        <div>
+          <p class="kpi-label">Listed Products</p>
+          <div class="kpi-num" data-count="${totalCount}">${totalCount}</div>
+          <p class="kpi-sub">${catCounts.size} active categories</p>
+        </div>
+        ${tile('Package')}
+      </button>
+
+      <button type="button" class="seller-kpi is-clickable" data-kpi-status="in">
+        <div>
+          <p class="kpi-label">Stock Health</p>
+          <div class="kpi-num" data-count="${inStockCount}">${inStockCount}</div>
+          <p class="kpi-sub">items ready for buyers</p>
+        </div>
+        <div class="health-ring" aria-label="${healthPct}% in stock">
+          <svg viewBox="0 0 58 58">
+            <circle class="health-ring-bg" cx="29" cy="29" r="${ringRadius}"/>
+            <circle class="health-ring-fill" cx="29" cy="29" r="${ringRadius}"
+              stroke-dasharray="${ringCirc.toFixed(1)}"
+              stroke-dashoffset="${ringOffset.toFixed(1)}"
+              data-total="${ringCirc.toFixed(1)}"
+              data-offset="${ringOffset.toFixed(1)}"/>
+          </svg>
+          <span class="health-ring-pct">${healthPct}%</span>
+        </div>
+      </button>
+
+      <button type="button" class="seller-kpi is-clickable ${alertCount ? 'is-alert' : ''}" data-kpi-status="alert">
+        <div>
+          <p class="kpi-label">Restock Alerts</p>
+          <div class="kpi-num" data-count="${alertCount}">${alertCount}</div>
+          <p class="kpi-sub ${alertCount ? 'kpi-alert-text' : ''}">${outCount} out · ${lowCount} low stock</p>
+        </div>
+        ${tile('PackageX')}
+      </button>
+
+      <div class="seller-kpi">
+        <div>
+          <p class="kpi-label">Shelf Value</p>
+          <div class="kpi-num" data-count="${totalValuePKR}" data-prefix="Rs " data-format="currency">Rs ${new Intl.NumberFormat('en-PK').format(totalValuePKR)}</div>
+          <p class="kpi-sub">Total stocked inventory value</p>
+        </div>
+        ${tile('TrendingUp')}
+      </div>
+    </section>
+
+    ${topCategories.length ? `<section class="seller-breakdown" aria-label="Top categories">
+      <div class="breakdown-head">
+        <div>
+          <h2>Category breakdown</h2>
+          <p>Click any category to filter your shelf below${seller.category ? ` · Active: <strong>${safe(seller.category)}</strong>` : ''}</p>
+        </div>
+        ${seller.category ? `<button type="button" class="text-button" id="clear-category">Clear category filter</button>` : ''}
+      </div>
+      <div class="breakdown-grid">
+        ${topCategories.map(([cat, count]) => `
+          <button type="button" class="cat-bar-item ${seller.category === cat ? 'active' : ''}" data-cat-filter="${safe(cat)}">
+            <div class="cat-bar-top"><span>${safe(cat)}</span><span>${count} items</span></div>
+            <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${Math.round((count / maxCat) * 100)}%"></div></div>
+          </button>`).join('')}
+      </div>
+    </section>` : ''}
+
+    <section class="inventory-studio" aria-label="Inventory management">
+      <div class="studio-toolbar">
+        <div class="studio-toolbar-top">
+          <div>
+            <h2>Live Inventory</h2>
+            <p id="inv-showing-count">Showing ${rows.length} items · Use − / + or +10 Restock for instant updates</p>
+          </div>
+          ${shop ? `<div class="studio-controls">
+            <div class="input-wrap">${icon('Search')}<input id="inventory-search" type="search" aria-label="Filter inventory"
+              placeholder="Search inventory…" value="${safe(seller.query)}"></div>
+            <div class="input-wrap">
+              <select id="inventory-sort" aria-label="Sort inventory">
+                <option value="name" ${seller.sortBy === 'name' ? 'selected' : ''}>Name (A–Z)</option>
+                <option value="low-stock" ${seller.sortBy === 'low-stock' ? 'selected' : ''}>Lowest stock first</option>
+                <option value="price-desc" ${seller.sortBy === 'price-desc' ? 'selected' : ''}>Highest price</option>
+              </select><span class="select-chevron">${icon('ChevronDown')}</span>
+            </div>
+            <div class="view-toggle" role="group" aria-label="Inventory layout">
+              <button type="button" class="${seller.view === 'grid' ? 'active' : ''}" data-view="grid" title="Card grid view" aria-label="Card grid view">${icon('LayoutGrid')}</button>
+              <button type="button" class="${seller.view === 'table' ? 'active' : ''}" data-view="table" title="Compact table view" aria-label="Compact table view">${icon('List')}</button>
+            </div>
+            <button type="button" class="primary" id="add-listing">${icon('Plus')} Add item</button>
+          </div>` : ''}
+        </div>
+
+        ${shop ? `<div class="status-pills-row" role="group" aria-label="Filter by stock status">
+          ${[
+            ['', 'All items', totalCount],
+            ['in', 'In stock', inStockCount - lowCount],
+            ['low', 'Low stock', lowCount],
+            ['out', 'Out of stock', outCount],
+            ['unknown', 'Unconfirmed', unknownCount],
+          ].map(([val, label, count]) => `
+            <button type="button" class="status-pill-btn ${seller.status === val ? 'active' : ''}" data-status-pill="${val}">
+              ${label} <span class="status-pill-count">${count}</span>
+            </button>`).join('')}
+        </div>` : ''}
+      </div>
+
+      <div id="inventory-data" aria-live="polite">${shop ? '' :
+        '<p class="empty-state">Select or register a shop to manage its inventory.</p>'}</div>
+    </section>
+  </div>`;
+
+  document.querySelector('#register-shop').addEventListener('click', () => openShop());
+  document.querySelector('#select-shop').addEventListener('change', event => {
+    const selection = Number(event.target.value);
+    if (!selection) return;
+    seller.query = '';
+    seller.status = '';
+    seller.category = '';
+    loadSeller(selection, navigation);
+  });
+  if (!shop) return;
+
+  document.querySelector('#edit-shop').addEventListener('click', () => openShop(shop));
+  document.querySelector('#add-listing').addEventListener('click', () => openListing());
+  document.querySelector('#hero-add-listing')?.addEventListener('click', () => openListing());
+  document.querySelector('#view-on-map')?.addEventListener('click', () => {
+    buyer.start = shop.node;
+    buyer.customOrigin = null;
+    location.hash = '#buyer';
+  });
+  document.querySelector('#inventory-search').addEventListener('input', event => {
+    seller.query = event.target.value;
+    renderInventory();
+  });
+  document.querySelector('#inventory-sort').addEventListener('change', event => {
+    seller.sortBy = event.target.value;
+    renderInventory();
+  });
+  app.querySelectorAll('[data-view]').forEach(btn => btn.addEventListener('click', () => {
+    seller.view = btn.dataset.view;
+    app.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === seller.view));
+    renderInventory();
+  }));
+  const applyStatus = nextStatus => {
+    seller.status = nextStatus;
+    app.querySelectorAll('[data-status-pill]').forEach(b => b.classList.toggle('active', b.dataset.statusPill === seller.status));
+    renderInventory();
+    document.querySelector('.inventory-studio')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+  };
+  app.querySelectorAll('[data-status-pill]').forEach(btn => btn.addEventListener('click', () => {
+    seller.status = btn.dataset.statusPill;
+    app.querySelectorAll('[data-status-pill]').forEach(b => b.classList.toggle('active', b.dataset.statusPill === seller.status));
+    renderInventory();
+  }));
+  app.querySelectorAll('[data-kpi-status]').forEach(btn => btn.addEventListener('click', () => {
+    applyStatus(btn.dataset.kpiStatus);
+  }));
+  app.querySelectorAll('[data-cat-filter]').forEach(btn => btn.addEventListener('click', () => {
+    seller.category = seller.category === btn.dataset.catFilter ? '' : btn.dataset.catFilter;
+    renderSeller(true);
+  }));
+  document.querySelector('#clear-category')?.addEventListener('click', () => {
+    seller.category = '';
+    renderSeller(true);
+  });
+
+  renderInventory();
+  if (!skipHeroAnim) animateSellerScroll(app);
+}
+
+async function loadSeller(id, version, silent = false) {
+  const request = ++seller.revision;
+  try {
+    const details = id ? await api(query('inventory', {shop: id})) : null;
+    if (version !== navigation || request !== seller.revision) return;
+    seller.shop = id;
+    seller.data = details;
+    renderSeller(silent);
+  } catch (error) {
+    if (version !== navigation || request !== seller.revision) return;
+    if (!app.querySelector('.inventory-studio')) {
+      app.innerHTML = `<div class="container"><p class="loading error">${safe(error.message)}</p></div>`;
+    } else {
+      document.querySelector('#select-shop').value = seller.shop;
+      notify(error.message);
+    }
+  }
+}
+
+/* ======================== MODALS ======================== */
+
+function fieldInput(id, label, value = '', attributes = '') {
+  return `<div class="field"><label for="${id}">${label}</label>
+    <input id="${id}" name="${id}" value="${safe(value)}" ${attributes}></div>`;
+}
+
+function modal(title, markup, save, savedMessage) {
+  const version = navigation;
+  dialog.innerHTML = `<div class="dialog-head">
+      <h2 id="dialog-title">${title}</h2>
+      <button class="icon-button" type="button" data-dismiss aria-label="Close">${icon('X')}</button>
+    </div><form class="dialog-body">${markup}<p class="inline-message" role="alert" hidden></p></form>`;
+  dialog.querySelectorAll('[data-dismiss]').forEach(button => button.addEventListener('click', () => dialog.close()));
+  if (!dialog.open) dialog.showModal();
+  const form = dialog.querySelector('form');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    const error = form.querySelector('.inline-message');
+    error.hidden = true;
+    try {
+      const shop = await save(new FormData(form));
+      if (version !== navigation) return;
+      if (form.isConnected && dialog.open) dialog.close();
+      await loadSeller(shop, version);
+      if (version === navigation) notify(savedMessage);
+    } catch (problem) {
+      error.textContent = problem.message;
+      error.hidden = false;
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  return form;
+}
+
+function modalActions(label, extra = '') {
+  return `<div class="dialog-actions">${extra}<button type="button" class="secondary" data-dismiss>Cancel</button>
+    <button type="submit" class="primary">${label}</button></div>`;
+}
+
+function openGoogleMapsModal(onSaved) {
+  const existing = getGoogleMapsKey();
+  dialog.innerHTML = `<div class="dialog-head">
+      <h2 id="dialog-title">Google Maps Integration</h2>
+      <button class="icon-button" type="button" data-dismiss aria-label="Close">${icon('X')}</button>
+    </div>
+    <form class="dialog-body" id="gmaps-form">
+      <p>Enter your <strong>Google Maps JavaScript API</strong> key (with <strong>Maps JavaScript API</strong> &amp; <strong>Directions API</strong> enabled in Google Cloud) to render native Google Maps directly inside NearStock. Saved locally in your browser.</p>
+      ${fieldInput('gmaps-key', 'Google Maps API Key', existing, 'placeholder="AIzaSy…" autocomplete="off"')}
+      <div class="dialog-actions">
+        ${existing ? '<button type="button" class="text-button danger" id="clear-gmaps-key">Use OpenStreetMap instead</button>' : ''}
+        <button type="button" class="secondary" data-dismiss>Cancel</button>
+        <button type="submit" class="primary">Save &amp; Switch to Google Maps</button>
+      </div>
+    </form>`;
+  dialog.querySelectorAll('[data-dismiss]').forEach(b => b.addEventListener('click', () => dialog.close()));
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector('#clear-gmaps-key')?.addEventListener('click', () => {
+    setGoogleMapsKey('');
+    dialog.close();
+    onSaved?.();
+    notify('Switched back to free OpenStreetMap.');
+  });
+  dialog.querySelector('#gmaps-form').addEventListener('submit', event => {
+    event.preventDefault();
+    const key = new FormData(event.currentTarget).get('gmaps-key')?.toString().trim() || '';
+    setGoogleMapsKey(key);
+    dialog.close();
+    onSaved?.();
+    notify(key ? 'Loading Google Maps…' : 'Switched to OpenStreetMap.');
+  });
+}
+
+function openShop(shop) {
+  modal(shop ? 'Edit shop details' : 'Register a shop',
+    `${fieldInput('shop-name', 'Shop name', shop?.name, 'maxlength="100" required')}
+    ${fieldInput('shop-owner', 'Owner name', shop?.owner, 'maxlength="100" required')}
+    <div class="two-fields">
+      ${fieldInput('shop-phone', 'Phone number', shop?.phone, 'type="tel" maxlength="32" required')}
+      ${fieldInput('shop-category', 'Shop category', shop?.category, 'maxlength="100" required placeholder="e.g. Groceries"')}
+    </div>
+    ${selectField({id: 'shop-location', label: 'Neighborhood location', value: shop?.node ?? '',
+      choices: [['', 'Choose a landmark'], ...locations()], glyph: 'MapPin', required: true})}
+    ${modalActions(shop ? 'Save details' : 'Register shop')}`, async values => {
+      const saved = await write('shop', {
+        id: shop?.id ?? 0,
+        node: Number(values.get('shop-location')),
+        name: values.get('shop-name'),
+        owner: values.get('shop-owner'),
+        phone: values.get('shop-phone'),
+        category: values.get('shop-category'),
+      });
+      data = await api('bootstrap');
+      return saved.id;
+    }, shop ? 'Shop details saved.' : 'Shop registered.');
+}
+
+function confirmRemoval(shop, product) {
+  modal('Remove product listing?', `<p>${safe(product.name)} will no longer appear for this shop in buyer searches.</p>
+    ${modalActions('Remove listing')}`, async () => {
+    await write('inventory', {shop, product: product.id}, 'DELETE');
+    return shop;
+  }, 'Listing removed.');
+}
+
+function openListing(row) {
+  const shop = seller.shop;
+  const listing = row?.listing;
+  const product = row?.product;
+  const remove = product ? `<button type="button" class="text-button danger" id="remove-listing">${icon('Trash2')} Remove</button>` : '';
+  const catalog = data.products.map(item => `<option value="${safe(item.name)}"></option>`).join('');
+  const fields = product ? `<p>${safe(product.name)} · ${safe(product.category)}</p>` :
+    `${fieldInput('item-name', 'Product name', '', 'maxlength="100" list="catalog" required placeholder="Choose an item or enter a new name"')}
+      <datalist id="catalog">${catalog}</datalist>
+      ${fieldInput('item-category', 'Product category', '', 'maxlength="100" required placeholder="e.g. Household"')}`;
+  const form = modal(product ? 'Update inventory' : 'Add a product', `${fields}
+    <div class="two-fields">
+      ${fieldInput('item-quantity', 'Quantity', listing?.quantity ?? '', 'type="number" min="0" max="1000000" step="1" required')}
+      ${fieldInput('item-price', 'Price (Rs)', listing ? listing.price / 100 : '', 'type="number" min="0" max="1000000" step="0.01" required')}
+    </div>
+    <label class="check-field"><input type="checkbox" name="unconfirmed" id="unconfirmed" ${listing?.quantity === null ? 'checked' : ''}>
+      Quantity unconfirmed</label>
+    ${modalActions(product ? 'Save stock' : 'Add product', remove)}`, async values => {
+      await write('inventory', {
+        shop,
+        product: product?.id ?? 0,
+        name: values.get('item-name') ?? '',
+        category: values.get('item-category') ?? '',
+        quantity: values.has('unconfirmed') ? null : Number(values.get('item-quantity')),
+        price: Math.round(Number(values.get('item-price')) * 100),
+      });
+      if (!product) data = await api('bootstrap');
+      return shop;
+    }, product ? 'Stock updated for buyers.' : 'Product added.');
+
+  const unconfirmed = form.querySelector('#unconfirmed');
+  const quantity = form.querySelector('#item-quantity');
+  const toggleQuantity = () => { quantity.disabled = unconfirmed.checked; quantity.required = !unconfirmed.checked; };
+  toggleQuantity();
+  unconfirmed.addEventListener('change', toggleQuantity);
+  form.querySelector('#remove-listing')?.addEventListener('click', () => confirmRemoval(shop, product));
+  form.querySelector('#item-name')?.addEventListener('input', event => {
+    const existing = data.products.find(item => normalize(item.name) === normalize(event.target.value));
+    const category = form.querySelector('#item-category');
+    if (existing) category.value = existing.category;
+    category.readOnly = Boolean(existing);
+  });
+}
+
+/* ======================== ROUTER & SHELL ======================== */
+
+function renderHeader(role) {
+  if (!headerNav.querySelector('.nav-link')) {
+    headerNav.innerHTML = [
+      ['home', 'Home', 'Compass'],
+      ['buyer', 'Find Stock', 'Search'],
+      ['seller', 'Seller Hub', 'Store'],
+    ].map(([id, label, glyph]) =>
+      `<a class="nav-link" data-nav="${id}" href="#${id}">${icon(glyph)}<span>${label}</span></a>`).join('');
+  }
+  headerNav.querySelectorAll('.nav-link').forEach(link => {
+    const isActive = link.dataset.nav === role;
+    link.classList.toggle('active', isActive);
+    link.setAttribute('aria-current', isActive ? 'page' : 'false');
+  });
+  requestAnimationFrame(() => animateNavIndicator(headerNav));
+
+  const dark = isDarkMode();
+  if (!header.querySelector('#theme-toggle')) {
+    header.innerHTML = `<span class="location-pill">${icon('MapPin')} ${safe(data.neighborhood)}</span>
+      <button type="button" class="theme-toggle" id="theme-toggle"
+        aria-label="${dark ? 'Switch to light mode' : 'Switch to dark mode'}"
+        title="${dark ? 'Switch to light mode' : 'Switch to dark mode'}">
+        ${icon(dark ? 'Sun' : 'Moon')}
+      </button>`;
+    document.querySelector('#theme-toggle').addEventListener('click', toggleTheme);
+  }
+}
+
+function renderRoute(focus = false) {
+  if (!data) return;
+  ++navigation;
+  cleanupMotion();
+  clearInterval(placeholderTimer);
+  cleanupFullscreen?.();
+  cleanupFullscreen = null;
+  activeMap?.disconnect();
+  activeMap = null;
+  if (dialog.open) dialog.close();
+  toast.hidden = true;
+
+  const hash = location.hash.slice(1);
+  const role = ['buyer', 'seller'].includes(hash) ? hash : 'home';
+  document.body.classList.toggle('is-buyer-view', role === 'buyer');
+  renderHeader(role);
+  animatePageEnter(app);
+
+  if (role === 'buyer') {
+    renderBuyer(navigation);
+  } else if (role === 'seller') {
+    app.innerHTML = '<div class="container"><p class="loading" role="status">Loading shop inventory…</p></div>';
+    loadSeller(seller.shop ?? data.shops[0]?.id, navigation);
+  } else {
+    renderHome(navigation);
+  }
+
+  if (focus) app.focus({preventScroll: true});
+  window.scrollTo(0, 0);
+}
+
+window.addEventListener('resize', () => animateNavIndicator(headerNav, true));
+
+document.querySelectorAll('[data-icon]').forEach(element => { element.innerHTML = icon(element.dataset.icon); });
+window.addEventListener('hashchange', () => renderRoute(true));
+
+function autoDetectCurrentLocation() {
+  if (!navigator.geolocation || buyer.customOrigin) return;
+  navigator.geolocation.getCurrentPosition(
+    async position => {
+      try {
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+        const nearest = await api(query('nearest-node', {lat: lat.toFixed(6), lng: lng.toFixed(6)}));
+        buyer.start = nearest.node.id;
+        buyer.customOrigin = {
+          lat,
+          lng,
+          label: 'Your location',
+          area: nearest.node.area,
+          snapMeters: nearest.meters,
+        };
+        const startSelect = document.querySelector('#start');
+        if (startSelect) startSelect.value = String(nearest.node.id);
+        const heroNote = document.querySelector('#hero-map-note');
+        if (heroNote) heroNote.textContent = `${nearest.node.area} · Your location · Google Maps`;
+        if (activeMap) {
+          activeMap.update({start: buyer.start, customOrigin: buyer.customOrigin});
+        }
+        const buyerInput = document.querySelector('#product');
+        if (buyerInput && buyerInput.value.trim()) {
+          document.querySelector('#buyer-search')?.requestSubmit?.();
+        }
+      } catch {}
+    },
+    () => {},
+    {enableHighAccuracy: true, timeout: 10000, maximumAge: 60000}
+  );
+}
+
+async function startApp() {
+  try {
+    data = await api('bootstrap');
+    buyer.start = data.defaultNode;
+    document.querySelector('#footer-area').textContent = `${data.neighborhood} · ${data.shops.length} local shops`;
+    renderRoute();
+    autoDetectCurrentLocation();
+  } catch (error) {
+    app.innerHTML = `<div class="container"><p class="loading error">NearStock could not load the neighborhood. ${safe(error.message)}</p></div>`;
+  }
+}
+startApp();

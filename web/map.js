@@ -1,0 +1,1308 @@
+const mapWidth = 800;
+const mapHeight = 460;
+
+const colors = {
+  ground: '#e9eee2', park: '#d3e5c8', field: '#dee9d5', boundary: '#cadbc2',
+  building: '#d9e1d3', water: '#c9dfde', roadEdge: '#d9e1d5', road: '#fafbf5',
+  dark: '#28563d', route: '#2e7d52', origin: '#355eae', out: '#a45e3d',
+};
+
+let leafletPromise = null;
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch =>
+    ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[ch]);
+}
+
+function formatDistance(meters) {
+  return meters < 1000 ? `${Math.round(meters)} m` : `${+(meters / 1000).toFixed(2)} km`;
+}
+
+function formatMoney(paisa) {
+  return 'Rs ' + new Intl.NumberFormat('en-PK', {
+    minimumFractionDigits: paisa % 100 ? 2 : 0, maximumFractionDigits: 2,
+  }).format(paisa / 100);
+}
+
+function hasGeoCoordinates(data) {
+  return Array.isArray(data?.nodes) && data.nodes.some(n => Number.isFinite(n.lat) && Number.isFinite(n.lng));
+}
+
+function haversineMeters(lat1, lng1, lat2, lng2) {
+  const rad = d => d * Math.PI / 180;
+  const dLat = rad(lat2 - lat1), dLng = rad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+}
+
+const routeCache = new Map();
+const distanceCache = new Map();
+
+function coordKey(point) {
+  return `${Number(point.lat).toFixed(5)},${Number(point.lng).toFixed(5)}`;
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs = 5500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {signal: controller.signal});
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function formatManeuver(step) {
+  const road = (step.name || '').trim();
+  const type = step.maneuver?.type || '';
+  const mod = (step.maneuver?.modifier || '').replace(/_/g, ' ');
+  if (type === 'depart') return road ? `Start on ${road}` : 'Start on local road';
+  if (type === 'roundabout' || type === 'rotary') {
+    const exit = step.maneuver?.exit ? ` (exit ${step.maneuver.exit})` : '';
+    return road ? `At roundabout${exit}, take ${road}` : `Take roundabout${exit}`;
+  }
+  if (type === 'turn' || type === 'end of road' || type === 'fork' || type === 'merge') {
+    const action = mod ? `Turn ${mod}` : 'Turn';
+    return road ? `${action} onto ${road}` : action;
+  }
+  if (type === 'continue' || type === 'new name') {
+    return road ? `Continue onto ${road}` : 'Continue straight';
+  }
+  return road ? `Follow ${road}` : 'Continue along road';
+}
+
+function parseOsrmSteps(leg) {
+  const raw = Array.isArray(leg?.steps) ? leg.steps : [];
+  const merged = [];
+  for (const step of raw) {
+    if (step.maneuver?.type === 'arrive') continue;
+    const meters = Math.round(step.distance || 0);
+    if (meters <= 0) continue;
+    const road = (step.name || '').trim();
+    const text = formatManeuver(step);
+    const prev = merged[merged.length - 1];
+    if (prev && road && prev.road === road && step.maneuver?.type !== 'roundabout') {
+      prev.meters += meters;
+    } else {
+      merged.push({road, text, meters});
+    }
+  }
+  return merged;
+}
+
+function estimateCityDriveSeconds(distanceMeters, osrmDurationSeconds) {
+  if (!Number.isFinite(distanceMeters) || distanceMeters <= 0) return 0;
+  // OSRM returns ideal free-flow speed; adjust for real urban Lahore traffic, U-turns, and signals (~18 km/h avg).
+  const urbanEstimate = distanceMeters / 5.0 + 45;
+  const adjustedOsrm = Number.isFinite(osrmDurationSeconds) && osrmDurationSeconds > 0
+    ? osrmDurationSeconds * 2.1 + 30
+    : 0;
+  return Math.round(Math.max(urbanEstimate, adjustedOsrm));
+}
+
+export async function fetchRoadRoute(origin, destination) {
+  if (!origin || !destination || !Number.isFinite(origin.lat) || !Number.isFinite(destination.lat)) return null;
+  const key = `${coordKey(origin)}->${coordKey(destination)}`;
+  if (routeCache.has(key)) return routeCache.get(key);
+  if (window.google?.maps?.DirectionsService) {
+    const gRoute = await fetchGoogleDirectionsRoute(origin, destination);
+    if (gRoute) {
+      routeCache.set(key, gRoute);
+      distanceCache.set(key, {distance: gRoute.distance, duration: gRoute.duration});
+      return gRoute;
+    }
+  }
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${origin.lng},${origin.lat};${destination.lng},${destination.lat}?overview=full&geometries=geojson&steps=true`;
+    const payload = await fetchJsonWithTimeout(url, 5500);
+    const route = payload?.routes?.[0];
+    if (!route || !Number.isFinite(route.distance)) return null;
+    const coords = (route.geometry?.coordinates || []).map(([lng, lat]) => [lat, lng]);
+    const distance = Math.round(route.distance);
+    const parsed = {
+      distance,
+      duration: estimateCityDriveSeconds(distance, route.duration),
+      coords,
+      steps: parseOsrmSteps(route.legs?.[0]),
+    };
+    routeCache.set(key, parsed);
+    distanceCache.set(key, {distance: parsed.distance, duration: parsed.duration});
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchRoadDistances(origin, destinations) {
+  const output = new Map();
+  if (!origin || !Number.isFinite(origin.lat) || !destinations?.length) return output;
+  const missing = [];
+  for (const dest of destinations) {
+    if (!dest || !Number.isFinite(dest.lat)) continue;
+    const key = `${coordKey(origin)}->${coordKey(dest)}`;
+    if (distanceCache.has(key)) {
+      output.set(dest.id, distanceCache.get(key));
+    } else if (!missing.some(item => item.id === dest.id)) {
+      missing.push(dest);
+    }
+  }
+  if (!missing.length) return output;
+  try {
+    const coords = [`${origin.lng},${origin.lat}`, ...missing.map(d => `${d.lng},${d.lat}`)].join(';');
+    const url = `https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=distance,duration`;
+    const payload = await fetchJsonWithTimeout(url, 5500);
+    const distances = payload?.distances?.[0] || [];
+    const durations = payload?.durations?.[0] || [];
+    missing.forEach((dest, index) => {
+      const dist = distances[index + 1];
+      const dur = durations[index + 1];
+      if (Number.isFinite(dist)) {
+        const roundedDist = Math.round(dist);
+        const entry = {distance: roundedDist, duration: estimateCityDriveSeconds(roundedDist, dur)};
+        distanceCache.set(`${coordKey(origin)}->${coordKey(dest)}`, entry);
+        output.set(dest.id, entry);
+      }
+    });
+  } catch {}
+  return output;
+}
+
+export function googleMapsDirectionsUrl(origin, destination, label = '') {
+  if (origin && Number.isFinite(origin.lat) && destination && Number.isFinite(destination.lat)) {
+    return `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${destination.lat},${destination.lng}&travelmode=driving`;
+  }
+  if (destination && Number.isFinite(destination.lat)) {
+    const q = label ? `${label} ${destination.lat},${destination.lng}` : `${destination.lat},${destination.lng}`;
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+  }
+  return '';
+}
+
+function resolveOrigin(overlay, nodes, defaultNodeId) {
+  const custom = overlay?.customOrigin;
+  if (custom && Number.isFinite(custom.lat) && Number.isFinite(custom.lng)) {
+    return {
+      id: null,
+      lat: custom.lat,
+      lng: custom.lng,
+      name: custom.label || 'Your location',
+      area: custom.area || '',
+      isCustom: true,
+    };
+  }
+  return nodes.get(overlay?.start ?? defaultNodeId) || null;
+}
+
+function shopPopupHtml(shop, node, origin, match = null) {
+  const dirUrl = googleMapsDirectionsUrl(origin, node, shop.name);
+  const shownDistance = match ? (match.roadDistance ?? match.distance) : 0;
+  const stockLine = match
+    ? `<div class="mp-meta">${match.listing.quantity > 0
+        ? `<span class="mp-pill in">${match.listing.quantity} in stock</span>`
+        : `<span class="mp-pill out">${match.listing.quantity === null ? 'Stock unconfirmed' : 'Out of stock'}</span>`}
+       <span>${formatMoney(match.listing.price)}</span> · <span>${formatDistance(shownDistance)}</span></div>`
+    : `<div class="mp-meta"><span class="mp-pill neutral">${escapeHtml(shop.category)}</span></div>`;
+  return `<div class="map-popup">
+    <strong class="mp-title">${escapeHtml(shop.name)}</strong>
+    <p class="mp-sub">${escapeHtml(node.name)}${node.area ? `, ${escapeHtml(node.area)}` : ''}</p>
+    ${stockLine}
+    ${dirUrl ? `<a class="mp-link" href="${escapeHtml(dirUrl)}" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>` : ''}
+  </div>`;
+}
+
+// ---------- Lightweight Leaflet Loader (visual map tiles only) ----------
+
+function injectStylesheet(href) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`link[href="${href}"]`)) { resolve(); return; }
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    link.onload = () => resolve();
+    link.onerror = () => reject(new Error('Stylesheet failed to load'));
+    document.head.appendChild(link);
+  });
+}
+
+function injectScript(src, timeoutMs = 6500) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      script.remove();
+      reject(new Error('Script timed out'));
+    }, timeoutMs);
+    script.src = src;
+    script.async = true;
+    script.onload = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    script.onerror = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      script.remove();
+      reject(new Error('Script failed to load'));
+    };
+    document.head.appendChild(script);
+  });
+}
+
+function loadLeaflet() {
+  if (window.L) return Promise.resolve(window.L);
+  if (leafletPromise) return leafletPromise;
+  const cdns = [
+    ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'],
+    ['https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css', 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js'],
+  ];
+  leafletPromise = (async () => {
+    for (const [css, js] of cdns) {
+      try {
+        await injectStylesheet(css);
+        await injectScript(js, 6500);
+        if (window.L) return window.L;
+      } catch {}
+    }
+    leafletPromise = null;
+    throw new Error('Offline map fallback');
+  })();
+  return leafletPromise;
+}
+
+// ---------- Offline Schematic Canvas Renderer (Fallback & Gulshan Colony) ----------
+
+function rounded(context, x, y, width, height, radius, color) {
+  context.beginPath();
+  context.roundRect(x, y, width, height, radius);
+  context.fillStyle = color;
+  context.fill();
+}
+
+function roadLine(context, coordinates, color, width, dash = []) {
+  if (!coordinates.length) return;
+  context.beginPath();
+  coordinates.forEach(([x, y], index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
+  context.strokeStyle = color;
+  context.lineWidth = width;
+  context.setLineDash(dash);
+  context.stroke();
+  context.setLineDash([]);
+}
+
+function tree(context, x, y, radius) {
+  context.fillStyle = '#b8d1aa';
+  context.beginPath();
+  context.arc(x, y, radius, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = '#c7ddbc';
+  context.beginPath();
+  context.arc(x - 1, y - 2, radius - 2, 0, Math.PI * 2);
+  context.fill();
+}
+
+function landscape(context) {
+  context.fillStyle = colors.ground;
+  context.fillRect(-100, -100, 1000, 660);
+  rounded(context, 173, 178, 109, 97, 17, colors.park);
+  rounded(context, 496, 177, 110, 98, 22, colors.park);
+  rounded(context, 320, 49, 109, 77, 18, colors.field);
+  rounded(context, 643, 311, 85, 115, 18, colors.field);
+  rounded(context, 25, 308, 100, 113, 21, colors.park);
+  context.beginPath();
+  context.moveTo(667, -60);
+  context.bezierCurveTo(597, 51, 727, 52, 736, 136);
+  context.bezierCurveTo(740, 195, 773, 237, 867, 222);
+  context.strokeStyle = '#d9e9e3';
+  context.lineWidth = 76;
+  context.stroke();
+  context.strokeStyle = colors.water;
+  context.lineWidth = 55;
+  context.stroke();
+  for (const [x, y, radius] of [[193,198,7],[215,204,6],[253,198,8],[512,196,6],[544,204,8],[584,197,9],
+                                [75,335,8],[95,349,8],[650,337,7],[335,82,8]]) {
+    tree(context, x, y, radius);
+  }
+}
+
+function canvasText(context, label, x, y, size = 10) {
+  context.font = '700 ' + size + 'px DM Sans, sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillStyle = '#6c826e';
+  context.fillText(label, x, y);
+}
+
+function mapLabel(context, label, x, y, color) {
+  context.font = '700 13px DM Sans, sans-serif';
+  const width = context.measureText(label).width + 17;
+  rounded(context, x - width / 2, y, width, 24, 7, '#fcfdf8');
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillStyle = color;
+  context.fillText(label, x, y + 12);
+}
+
+function canvasMarker(context, point, color, kind) {
+  const {x, y} = point;
+  context.save();
+  context.shadowColor = '#29412b35';
+  context.shadowBlur = 8;
+  context.shadowOffsetY = 3;
+  context.beginPath();
+  context.arc(x, y, 15, 0, Math.PI * 2);
+  context.fillStyle = color;
+  context.fill();
+  context.restore();
+  context.strokeStyle = '#fcfdf9';
+  context.lineWidth = 2.5;
+  context.stroke();
+  context.strokeStyle = '#fcfdf9';
+  context.fillStyle = '#fcfdf9';
+  context.lineWidth = 1.65;
+  if (kind === 'store') {
+    rounded(context, x - 5, y - 1, 10, 6, 1, '#fcfdf9');
+    context.strokeRect(x - 5.5, y - 5, 11, 3);
+    context.fillStyle = color;
+    context.fillRect(x - 1, y + 2, 2, 4);
+  } else if (kind === 'out') {
+    roadLine(context, [[x - 4, y], [x + 4, y]], '#fcfdf9', 2);
+  } else {
+    context.beginPath();
+    context.arc(x, y, 4, 0, Math.PI * 2);
+    context.fill();
+  }
+}
+
+function drawStockRoute(context, overlay, nodes, project, width, city = false) {
+  const pointFor = id => project(nodes.get(id));
+  if (overlay.match) {
+    const route = overlay.match.path.map(id => {
+      const {x, y} = pointFor(id);
+      return [x, y];
+    });
+    roadLine(context, route, '#f8fdf2', 13);
+    roadLine(context, route, colors.route, 7);
+  }
+  const labelOffset = !city && width < 480 ? -45 : 20;
+  const origin = nodes.has(overlay.start) ? pointFor(overlay.start) : null;
+  if (origin) {
+    canvasMarker(context, origin, colors.origin, 'origin');
+    if (overlay.hero) mapLabel(context, 'Starting point', origin.x, origin.y + labelOffset, colors.origin);
+  }
+  if (overlay.nearest && overlay.nearest.listing.quantity <= 0 && overlay.nearest.shop.node !== overlay.start) {
+    const point = pointFor(overlay.nearest.shop.node);
+    canvasMarker(context, point, colors.out, 'out');
+    if (overlay.hero) {
+      mapLabel(context, overlay.nearest.listing.quantity === null ? 'Unconfirmed' : 'Out of stock',
+        point.x, point.y + (city ? -45 : labelOffset), colors.out);
+    }
+  }
+  if (overlay.match) {
+    const point = pointFor(overlay.match.shop.node);
+    const available = overlay.match.listing.quantity > 0;
+    if (overlay.match.shop.node !== overlay.start) {
+      canvasMarker(context, point, available ? colors.dark : colors.out, available ? 'store' : 'out');
+    }
+    if (overlay.hero && available) mapLabel(context, 'In stock', point.x, point.y - 45, colors.dark);
+  }
+}
+
+function canvasBounds(points) {
+  return {
+    left: Math.min(...points.map(p => p.x)),
+    top: Math.min(...points.map(p => p.y)),
+    right: Math.max(...points.map(p => p.x)),
+    bottom: Math.max(...points.map(p => p.y)),
+  };
+}
+
+function createCanvasEngine(container, data, nodes, shopNodes, groups, initial) {
+  container.innerHTML = '';
+  const canvas = document.createElement('canvas');
+  canvas.className = 'fallback-canvas';
+  container.appendChild(canvas);
+  const context = canvas.getContext('2d');
+  let overlay = initial;
+  let magnification = 1;
+
+  function paint() {
+    if (!canvas.isConnected) return;
+    const {width, height} = container.getBoundingClientRect();
+    if (!width || !height) return;
+    const density = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width * density);
+    canvas.height = Math.round(height * density);
+    context.lineJoin = 'round';
+    context.lineCap = 'round';
+    if (data.mapStyle === 'city') {
+      context.setTransform(density, 0, 0, density, 0, 0);
+      const origin = nodes.get(overlay.start ?? data.defaultNode);
+      const focus = [...(groups.get(origin.area) ?? [origin])];
+      for (const match of [overlay.nearest, overlay.match]) {
+        if (match) focus.push(...match.path.map(id => nodes.get(id)));
+      }
+      const view = canvasBounds(focus);
+      const scale = Math.min(width / (view.right - view.left + 32), height / (view.bottom - view.top + 30)) * magnification;
+      const centerX = (view.left + view.right) / 2;
+      const centerY = (view.top + view.bottom) / 2;
+      const project = node => ({x: width / 2 + (node.x - centerX) * scale, y: height / 2 + (node.y - centerY) * scale});
+      context.fillStyle = colors.ground;
+      context.fillRect(0, 0, width, height);
+      for (const locations of groups.values()) {
+        const area = canvasBounds(locations.map(project));
+        if (area.right < -35 || area.left > width + 35 || area.bottom < -35 || area.top > height + 35) continue;
+        rounded(context, area.left - 22, area.top - 20, area.right - area.left + 44, area.bottom - area.top + 40, 14, colors.field);
+      }
+      for (const road of data.roads) {
+        const from = project(nodes.get(road.from)), to = project(nodes.get(road.to));
+        roadLine(context, [[from.x, from.y], [to.x, to.y]], colors.roadEdge, 11);
+        roadLine(context, [[from.x, from.y], [to.x, to.y]], colors.road, 8);
+      }
+      for (const [name, locations] of groups) {
+        const area = canvasBounds(locations.map(project));
+        canvasText(context, name.toUpperCase(), (area.left + area.right) / 2, area.top - 24, 10);
+      }
+      for (const id of shopNodes) {
+        const {x, y} = project(nodes.get(id));
+        context.beginPath();
+        context.arc(x, y, 4.5, 0, Math.PI * 2);
+        context.fillStyle = '#90a78b';
+        context.fill();
+        context.strokeStyle = '#fbfdf7';
+        context.lineWidth = 2;
+        context.stroke();
+      }
+      drawStockRoute(context, overlay, nodes, project, width, true);
+      return;
+    }
+    const scale = Math.max(width / mapWidth, height / mapHeight) * magnification;
+    const center = magnification > 1 && overlay.match ? nodes.get(overlay.match.shop.node) : {x: 400, y: 230};
+    context.setTransform(scale * density, 0, 0, scale * density,
+      (width / 2 - center.x * scale) * density, (height / 2 - center.y * scale) * density);
+    landscape(context);
+    for (const road of data.roads) {
+      const from = nodes.get(road.from), to = nodes.get(road.to);
+      roadLine(context, [[from.x, from.y], [to.x, to.y]], colors.roadEdge, 15);
+      roadLine(context, [[from.x, from.y], [to.x, to.y]], colors.road, 11);
+    }
+    canvasText(context, 'GULSHAN PARK', 227, 224);
+    canvasText(context, 'SCHOOL GARDEN', 553, 232);
+    canvasText(context, 'Maple Street', 383, 288);
+    drawStockRoute(context, overlay, nodes, n => n, width);
+  }
+
+  const observer = new ResizeObserver(paint);
+  observer.observe(container);
+  document.fonts.ready.then(paint);
+  paint();
+
+  return {
+    update(next) { overlay = next; magnification = 1; paint(); },
+    zoom(delta) { magnification = Math.min(2, Math.max(1, magnification + delta)); paint(); },
+    setSatellite() {},
+    fitAllLahore() {},
+    setFullscreen() {},
+    disconnect() { observer.disconnect(); },
+  };
+}
+
+// ---------- Interactive Map Renderer (Plots C++ Dijkstra Graph & KD-Tree Results) ----------
+
+function makePin(L, kind, label = '') {
+  const glyph = kind === 'origin'
+    ? '<span class="ns-pin-dot"></span>'
+    : kind === 'store'
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"/><path d="M3 10l2-6h14l2 6"/><path d="M4 10v11h16V10"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 12h12"/></svg>';
+  const badge = label ? `<span class="ns-pin-tag ${kind}">${escapeHtml(label)}</span>` : '';
+  return L.divIcon({
+    className: 'ns-leaflet-icon',
+    html: `<div class="ns-pin ${kind}">${glyph}${badge}</div>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+    popupAnchor: [0, -16],
+  });
+}
+
+function createLeafletEngine(L, container, data, nodes, shopsByNode, options, reportStatus) {
+  container.innerHTML = '';
+  const mapEl = document.createElement('div');
+  mapEl.className = 'real-map-canvas';
+  container.appendChild(mapEl);
+
+  const startPos = resolveOrigin(options, nodes, data.defaultNode) || [...nodes.values()][0];
+  const map = L.map(mapEl, {
+    center: [startPos.lat, startPos.lng],
+    zoom: 15,
+    minZoom: 2,
+    maxZoom: 19,
+    worldCopyJump: true,
+    zoomControl: false,
+    scrollWheelZoom: !options.hero,
+    attributionControl: false,
+  });
+
+  if (typeof options.onMapPick === 'function') {
+    map.on('click', event => options.onMapPick({lat: event.latlng.lat, lng: event.latlng.lng}));
+  }
+
+  const streetLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors',
+  });
+  const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: 'Tiles &copy; Esri',
+  });
+
+  let satellite = false;
+  let darkMode = document.documentElement.dataset.theme === 'dark';
+  let dockOpen = Boolean(options.dockOpen);
+  let lastAnimatedKey = '';
+  const markersByNode = new Map();
+
+  function syncBaseLayer() {
+    if (satellite) {
+      if (map.hasLayer(streetLayer)) map.removeLayer(streetLayer);
+      if (!map.hasLayer(satelliteLayer)) satelliteLayer.addTo(map);
+      mapEl.classList.remove('ns-dark-tiles');
+    } else {
+      if (map.hasLayer(satelliteLayer)) map.removeLayer(satelliteLayer);
+      if (!map.hasLayer(streetLayer)) streetLayer.addTo(map);
+      mapEl.classList.toggle('ns-dark-tiles', darkMode);
+    }
+  }
+  syncBaseLayer();
+
+  function fitPadding() {
+    const isDesktopDock = !options.hero && dockOpen && window.innerWidth > 860;
+    return {
+      paddingTopLeft: [isDesktopDock ? 446 : 44, 56],
+      paddingBottomRight: [48, 72],
+    };
+  }
+
+  function animateSvgPath(polyline) {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const run = () => {
+      const el = polyline.getElement?.();
+      if (!el || !el.isConnected || typeof el.getTotalLength !== 'function') return;
+      const len = el.getTotalLength();
+      if (!len || !Number.isFinite(len) || len < 4) return;
+      el.style.transition = 'none';
+      el.style.strokeDasharray = `${len} ${len}`;
+      el.style.strokeDashoffset = `${len}`;
+      el.getBoundingClientRect();
+      el.style.transition = 'stroke-dashoffset 520ms cubic-bezier(0.22, 1, 0.36, 1)';
+      el.style.strokeDashoffset = '0';
+      setTimeout(() => {
+        if (el.isConnected) {
+          el.style.strokeDasharray = '';
+          el.style.strokeDashoffset = '';
+          el.style.transition = '';
+        }
+      }, 560);
+    };
+    requestAnimationFrame(run);
+  }
+
+  const baseShopsLayer = L.layerGroup().addTo(map);
+  const routeLayer = L.layerGroup().addTo(map);
+  const focusLayer = L.layerGroup().addTo(map);
+
+  const emit = () => reportStatus({
+    provider: 'osm',
+    providerLabel: 'Live Map',
+    satellite,
+  });
+
+  function paintOverlay(overlay) {
+    routeLayer.clearLayers();
+    focusLayer.clearLayers();
+    baseShopsLayer.clearLayers();
+    markersByNode.clear();
+
+    const graphStart = nodes.get(overlay.start ?? data.defaultNode);
+    const origin = resolveOrigin(overlay, nodes, data.defaultNode);
+    const highlightNodes = new Set();
+    const fitPoints = [];
+    const routeColor = darkMode ? '#34d399' : '#0f6b56';
+    const casingColor = darkMode ? '#0b1210' : '#ffffff';
+
+    // Plot the road-following route starting directly from the user's starting point
+    if (overlay.match) {
+      const destNode = nodes.get(overlay.match.shop.node);
+      const roadCoords = overlay.roadRoute?.coords;
+      const routeKey = `${origin ? coordKey(origin) : ''}:${destNode ? destNode.id : ''}:${roadCoords?.length || 0}`;
+
+      if (Array.isArray(roadCoords) && roadCoords.length >= 2) {
+        const line = roadCoords.slice();
+        if (origin && Number.isFinite(origin.lat)) {
+          const startGap = haversineMeters(origin.lat, origin.lng, line[0][0], line[0][1]);
+          if (startGap <= 20) {
+            line.unshift([origin.lat, origin.lng]);
+          } else {
+            L.polyline([[origin.lat, origin.lng], line[0]], {
+              color: colors.origin,
+              weight: 3,
+              opacity: 0.78,
+              dashArray: '4 6',
+            }).addTo(routeLayer);
+          }
+        }
+        if (destNode && Number.isFinite(destNode.lat)) {
+          const endPt = line[line.length - 1];
+          const endGap = haversineMeters(destNode.lat, destNode.lng, endPt[0], endPt[1]);
+          if (endGap <= 20) {
+            line.push([destNode.lat, destNode.lng]);
+          } else {
+            L.polyline([endPt, [destNode.lat, destNode.lng]], {
+              color: routeColor,
+              weight: 3,
+              opacity: 0.78,
+              dashArray: '4 6',
+            }).addTo(routeLayer);
+          }
+        }
+        for (const pt of line) fitPoints.push(pt);
+        const casing = L.polyline(line, {color: casingColor, weight: 9.5, opacity: 0.9, lineJoin: 'round', lineCap: 'round'}).addTo(routeLayer);
+        const stroke = L.polyline(line, {color: routeColor, weight: 5.5, opacity: 0.97, lineJoin: 'round', lineCap: 'round'}).addTo(routeLayer);
+        if (routeKey !== lastAnimatedKey) {
+          lastAnimatedKey = routeKey;
+          requestAnimationFrame(() => {
+            animateSvgPath(casing);
+            animateSvgPath(stroke);
+          });
+        }
+      } else {
+        // Offline / pre-load fallback: use C++ Dijkstra path connected cleanly from origin
+        const pathCoords = overlay.match.path
+          .map(id => nodes.get(id))
+          .filter(n => n && Number.isFinite(n.lat))
+          .map(n => [n.lat, n.lng]);
+
+        if (pathCoords.length >= 2) {
+          for (const pt of pathCoords) fitPoints.push(pt);
+          L.polyline(pathCoords, {color: casingColor, weight: 9, opacity: 0.85, lineJoin: 'round', lineCap: 'round'}).addTo(routeLayer);
+          L.polyline(pathCoords, {color: routeColor, weight: 5, opacity: 0.9, dashArray: '8 6', lineJoin: 'round', lineCap: 'round'}).addTo(routeLayer);
+        } else if (origin && destNode && Number.isFinite(origin.lat) && Number.isFinite(destNode.lat)) {
+          const fallback = [[origin.lat, origin.lng], [destNode.lat, destNode.lng]];
+          for (const pt of fallback) fitPoints.push(pt);
+          L.polyline(fallback, {color: routeColor, weight: 4.5, opacity: 0.85, dashArray: '8 6'}).addTo(routeLayer);
+        }
+
+        if (origin?.isCustom && graphStart && Number.isFinite(graphStart.lat)) {
+          L.polyline([[origin.lat, origin.lng], [graphStart.lat, graphStart.lng]], {
+            color: colors.origin,
+            weight: 3,
+            opacity: 0.8,
+            dashArray: '5 6',
+          }).addTo(routeLayer);
+        }
+      }
+    }
+
+    if (origin && Number.isFinite(origin.lat)) {
+      fitPoints.push([origin.lat, origin.lng]);
+      const tag = overlay.hero ? 'Start' : (origin.isCustom ? 'You are here' : '');
+      const marker = L.marker([origin.lat, origin.lng], {
+        icon: makePin(L, 'origin', tag),
+        zIndexOffset: 500,
+      });
+      marker.bindPopup(`<div class="map-popup">
+        <strong class="mp-title">${escapeHtml(origin.name)}</strong>
+        <p class="mp-sub">${escapeHtml(origin.area || 'Starting point')}</p>
+      </div>`);
+      marker.addTo(focusLayer);
+    }
+
+    if (overlay.nearest && overlay.nearest.listing.quantity <= 0 &&
+        (origin?.isCustom || overlay.nearest.shop.node !== overlay.start)) {
+      const nNode = nodes.get(overlay.nearest.shop.node);
+      if (nNode && Number.isFinite(nNode.lat)) {
+        highlightNodes.add(nNode.id);
+        fitPoints.push([nNode.lat, nNode.lng]);
+        const label = overlay.hero ? (overlay.nearest.listing.quantity === null ? 'Unconfirmed' : 'Out of stock') : '';
+        const outMarker = L.marker([nNode.lat, nNode.lng], {
+          icon: makePin(L, 'out', label),
+          zIndexOffset: 600,
+        });
+        outMarker.bindPopup(shopPopupHtml(overlay.nearest.shop, nNode, origin, overlay.nearest));
+        outMarker.addTo(focusLayer);
+        markersByNode.set(nNode.id, outMarker);
+      }
+    }
+
+    if (overlay.match) {
+      const destNode = nodes.get(overlay.match.shop.node);
+      const available = overlay.match.listing.quantity > 0;
+      if (destNode && Number.isFinite(destNode.lat)) {
+        highlightNodes.add(destNode.id);
+        fitPoints.push([destNode.lat, destNode.lng]);
+        if (origin?.isCustom || destNode.id !== overlay.start) {
+          const shopMarker = L.marker([destNode.lat, destNode.lng], {
+            icon: makePin(L, available ? 'store' : 'out', overlay.hero && available ? 'In stock' : ''),
+            zIndexOffset: 700,
+          });
+          shopMarker.bindPopup(shopPopupHtml(overlay.match.shop, destNode, origin, overlay.match));
+          shopMarker.addTo(focusLayer);
+          markersByNode.set(destNode.id, shopMarker);
+        }
+      }
+    }
+
+    // Plot all other NearStock dataset shops across Lahore
+    for (const [nodeId, list] of shopsByNode) {
+      if (highlightNodes.has(nodeId)) continue;
+      const node = nodes.get(nodeId);
+      if (!node || !Number.isFinite(node.lat)) continue;
+      const shop = list[0];
+      const dot = L.circleMarker([node.lat, node.lng], {
+        radius: 5.5,
+        color: darkMode ? '#0b1210' : '#ffffff',
+        weight: 2,
+        fillColor: darkMode ? '#34d399' : '#0f6b56',
+        fillOpacity: 0.85,
+      });
+      dot.bindTooltip(shop.name, {direction: 'top', offset: [0, -5]});
+      dot.bindPopup(shopPopupHtml(shop, node, origin));
+      dot.addTo(baseShopsLayer);
+      markersByNode.set(nodeId, dot);
+    }
+
+    const pad = fitPadding();
+    if (fitPoints.length > 1) {
+      map.flyToBounds(fitPoints, {...pad, maxZoom: 16, duration: 0.65, easeLinearity: 0.25});
+    } else if (fitPoints.length === 1) {
+      map.flyTo(fitPoints[0], 15, {duration: 0.65, easeLinearity: 0.25});
+    }
+  }
+
+  let spotlightNodeId = null;
+  function highlightShop(nodeId) {
+    if (spotlightNodeId !== null && markersByNode.has(spotlightNodeId)) {
+      const prev = markersByNode.get(spotlightNodeId);
+      if (typeof prev.setStyle === 'function') prev.setStyle({radius: 5.5, weight: 2});
+      else prev.getElement?.()?.querySelector('.ns-pin')?.classList.remove('is-spotlight');
+    }
+    spotlightNodeId = nodeId ?? null;
+    if (spotlightNodeId !== null && markersByNode.has(spotlightNodeId)) {
+      const next = markersByNode.get(spotlightNodeId);
+      if (typeof next.setStyle === 'function') {
+        next.setStyle({radius: 9, weight: 3});
+        next.bringToFront?.();
+      } else {
+        next.getElement?.()?.querySelector('.ns-pin')?.classList.add('is-spotlight');
+      }
+    }
+  }
+
+  const resizeObserver = new ResizeObserver(() => map.invalidateSize());
+  resizeObserver.observe(container);
+  emit();
+  paintOverlay(options);
+
+  return {
+    update(next) { paintOverlay(next); },
+    zoom(delta) { map.setZoom(map.getZoom() + (delta > 0 ? 1 : -1)); },
+    setSatellite(enabled) {
+      satellite = enabled;
+      syncBaseLayer();
+      emit();
+    },
+    setTheme(isDark) {
+      darkMode = Boolean(isDark);
+      syncBaseLayer();
+    },
+    setDockOpen(open) {
+      dockOpen = Boolean(open);
+    },
+    highlightShop,
+    fitAllLahore() {
+      const pts = [...nodes.values()].filter(n => Number.isFinite(n.lat)).map(n => [n.lat, n.lng]);
+      if (pts.length) map.flyToBounds(pts, {...fitPadding(), duration: 0.75});
+    },
+    setFullscreen(enabled) {
+      if (enabled) map.scrollWheelZoom.enable();
+      else if (options.hero) map.scrollWheelZoom.disable();
+      setTimeout(() => map.invalidateSize(), 60);
+    },
+    disconnect() {
+      resizeObserver.disconnect();
+      map.remove();
+    },
+  };
+}
+
+const GMAPS_KEY_STORAGE = 'nearstock-gmaps-key';
+let googleMapsPromise = null;
+let googleMapsLoadedKey = '';
+
+export function getGoogleMapsKey() {
+  try {
+    const saved = localStorage.getItem(GMAPS_KEY_STORAGE);
+    if (saved && saved.trim()) return saved.trim();
+  } catch {}
+  return typeof window !== 'undefined' && typeof window.NEARSTOCK_GOOGLE_MAPS_KEY === 'string'
+    ? window.NEARSTOCK_GOOGLE_MAPS_KEY.trim()
+    : '';
+}
+
+export function setGoogleMapsKey(key) {
+  const clean = String(key ?? '').trim();
+  try {
+    if (clean) localStorage.setItem(GMAPS_KEY_STORAGE, clean);
+    else localStorage.removeItem(GMAPS_KEY_STORAGE);
+  } catch {}
+  routeCache.clear();
+  distanceCache.clear();
+  return clean;
+}
+
+const GOOGLE_DARK_STYLES = [
+  {elementType: 'geometry', stylers: [{color: '#121b18'}]},
+  {elementType: 'labels.text.stroke', stylers: [{color: '#121b18'}]},
+  {elementType: 'labels.text.fill', stylers: [{color: '#8aa396'}]},
+  {featureType: 'road', elementType: 'geometry', stylers: [{color: '#1f2e28'}]},
+  {featureType: 'road', elementType: 'geometry.stroke', stylers: [{color: '#14201c'}]},
+  {featureType: 'road.highway', elementType: 'geometry', stylers: [{color: '#284037'}]},
+  {featureType: 'road.highway', elementType: 'geometry.stroke', stylers: [{color: '#1a2d26'}]},
+  {featureType: 'poi.park', elementType: 'geometry', stylers: [{color: '#162922'}]},
+  {featureType: 'water', elementType: 'geometry', stylers: [{color: '#0d222b'}]},
+  {featureType: 'transit', elementType: 'geometry', stylers: [{color: '#1b2b25'}]},
+];
+
+function loadGoogleMaps(apiKey) {
+  if (!apiKey) return Promise.reject(new Error('No Google Maps API key'));
+  if (window.google?.maps && googleMapsLoadedKey === apiKey) {
+    return Promise.resolve(window.google);
+  }
+  if (googleMapsPromise && googleMapsLoadedKey === apiKey) return googleMapsPromise;
+  googleMapsLoadedKey = apiKey;
+  googleMapsPromise = new Promise((resolve, reject) => {
+    const prevAuthFailure = window.gm_authFailure;
+    let settled = false;
+    window.gm_authFailure = () => {
+      if (typeof prevAuthFailure === 'function') prevAuthFailure();
+      if (!settled) {
+        settled = true;
+        googleMapsPromise = null;
+        reject(new Error('Google Maps API key authentication failed.'));
+      }
+    };
+    const cbName = '__nsGmapsReady_' + Date.now();
+    window[cbName] = () => {
+      delete window[cbName];
+      if (!settled && window.google?.maps) {
+        settled = true;
+        resolve(window.google);
+      }
+    };
+    const src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&v=weekly&callback=${cbName}`;
+    injectScript(src, 9000).catch(err => {
+      delete window[cbName];
+      if (!settled) {
+        settled = true;
+        googleMapsPromise = null;
+        reject(err);
+      }
+    });
+  });
+  return googleMapsPromise;
+}
+
+function stripHtmlTags(html) {
+  return String(html ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function fetchGoogleDirectionsRoute(origin, destination) {
+  const g = window.google;
+  if (!g?.maps?.DirectionsService) return Promise.resolve(null);
+  return new Promise(resolve => {
+    const svc = new g.maps.DirectionsService();
+    svc.route({
+      origin: {lat: origin.lat, lng: origin.lng},
+      destination: {lat: destination.lat, lng: destination.lng},
+      travelMode: g.maps.TravelMode.DRIVING,
+    }, (response, status) => {
+      if (status !== 'OK' || !response?.routes?.[0]?.legs?.[0]) {
+        resolve(null);
+        return;
+      }
+      const route = response.routes[0];
+      const leg = route.legs[0];
+      const distance = Math.round(leg.distance?.value || 0);
+      const duration = Math.round(leg.duration?.value || estimateCityDriveSeconds(distance, 0));
+      const coords = (route.overview_path || []).map(pt => [pt.lat(), pt.lng()]);
+      const steps = (leg.steps || []).map(step => ({
+        road: '',
+        text: stripHtmlTags(step.instructions || 'Continue along road'),
+        meters: Math.round(step.distance?.value || 0),
+      })).filter(s => s.meters > 0);
+      resolve({distance, duration, coords, steps, provider: 'google'});
+    });
+  });
+}
+
+function googleMarkerIcon(google, kind, spotlight = false) {
+  const fill = kind === 'origin' ? '#2563eb' : kind === 'out' ? '#c95434' : '#0f6b56';
+  const scale = kind === 'dot' ? (spotlight ? 8.5 : 5.5) : (spotlight ? 12.5 : 10);
+  return {
+    path: google.maps.SymbolPath.CIRCLE,
+    scale,
+    fillColor: fill,
+    fillOpacity: kind === 'dot' ? 0.85 : 1,
+    strokeColor: '#ffffff',
+    strokeWeight: kind === 'dot' ? 2 : 2.5,
+  };
+}
+
+function createGoogleMapsEngine(google, container, data, nodes, shopsByNode, options, reportStatus) {
+  container.innerHTML = '';
+  const mapEl = document.createElement('div');
+  mapEl.className = 'real-map-canvas';
+  container.appendChild(mapEl);
+
+  let satellite = false;
+  let darkMode = document.documentElement.dataset.theme === 'dark';
+  let dockOpen = Boolean(options.dockOpen);
+  const startPos = resolveOrigin(options, nodes, data.defaultNode) || [...nodes.values()][0];
+
+  const map = new google.maps.Map(mapEl, {
+    center: {lat: startPos.lat, lng: startPos.lng},
+    zoom: 15,
+    mapTypeId: google.maps.MapTypeId.ROADMAP,
+    disableDefaultUI: true,
+    clickableIcons: true,
+    gestureHandling: options.hero ? 'cooperative' : 'greedy',
+    styles: darkMode ? GOOGLE_DARK_STYLES : [],
+  });
+
+  if (typeof options.onMapPick === 'function') {
+    map.addListener('click', event => {
+      if (event.latLng) options.onMapPick({lat: event.latLng.lat(), lng: event.latLng.lng()});
+    });
+  }
+
+  const infoWindow = new google.maps.InfoWindow();
+  let activeShapes = [];
+  let activeMarkers = [];
+  const markersByNode = new Map();
+
+  function clearLayers() {
+    activeShapes.forEach(shape => shape.setMap(null));
+    activeMarkers.forEach(marker => marker.setMap(null));
+    activeShapes = [];
+    activeMarkers = [];
+    markersByNode.clear();
+  }
+
+  function fitPadding() {
+    const isDesktopDock = !options.hero && dockOpen && window.innerWidth > 860;
+    return {top: 56, right: 52, bottom: 74, left: isDesktopDock ? 446 : 44};
+  }
+
+  const emit = () => reportStatus({
+    provider: 'google',
+    providerLabel: 'Google Maps',
+    satellite,
+  });
+
+  function paintOverlay(overlay) {
+    clearLayers();
+    const origin = resolveOrigin(overlay, nodes, data.defaultNode);
+    const highlightNodes = new Set();
+    const bounds = new google.maps.LatLngBounds();
+    let pointCount = 0;
+    const addBound = (lat, lng) => { bounds.extend({lat, lng}); ++pointCount; };
+
+    const routeColor = darkMode ? '#34d399' : '#0f6b56';
+    const casingColor = darkMode ? '#0b1210' : '#ffffff';
+
+    if (overlay.match) {
+      const destNode = nodes.get(overlay.match.shop.node);
+      const roadCoords = overlay.roadRoute?.coords;
+      let path = [];
+      if (Array.isArray(roadCoords) && roadCoords.length >= 2) {
+        path = roadCoords.map(([lat, lng]) => ({lat, lng}));
+        if (origin && Number.isFinite(origin.lat) && haversineMeters(origin.lat, origin.lng, path[0].lat, path[0].lng) <= 25) {
+          path.unshift({lat: origin.lat, lng: origin.lng});
+        }
+        if (destNode && Number.isFinite(destNode.lat)) {
+          const end = path[path.length - 1];
+          if (haversineMeters(destNode.lat, destNode.lng, end.lat, end.lng) <= 25) {
+            path.push({lat: destNode.lat, lng: destNode.lng});
+          }
+        }
+      } else {
+        path = overlay.match.path
+          .map(id => nodes.get(id))
+          .filter(n => n && Number.isFinite(n.lat))
+          .map(n => ({lat: n.lat, lng: n.lng}));
+      }
+      if (path.length >= 2) {
+        path.forEach(pt => addBound(pt.lat, pt.lng));
+        activeShapes.push(new google.maps.Polyline({
+          path, map, strokeColor: casingColor, strokeOpacity: 0.9, strokeWeight: 9, zIndex: 10,
+        }));
+        activeShapes.push(new google.maps.Polyline({
+          path, map, strokeColor: routeColor, strokeOpacity: 0.96, strokeWeight: 5.5, zIndex: 11,
+        }));
+      }
+    }
+
+    if (origin && Number.isFinite(origin.lat)) {
+      addBound(origin.lat, origin.lng);
+      const originMarker = new google.maps.Marker({
+        position: {lat: origin.lat, lng: origin.lng},
+        map,
+        icon: googleMarkerIcon(google, 'origin'),
+        title: origin.name,
+        zIndex: 500,
+      });
+      originMarker.addListener('click', () => {
+        infoWindow.setContent(`<div class="map-popup"><strong class="mp-title">${escapeHtml(origin.name)}</strong><p class="mp-sub">${escapeHtml(origin.area || 'Starting point')}</p></div>`);
+        infoWindow.open(map, originMarker);
+      });
+      activeMarkers.push(originMarker);
+    }
+
+    if (overlay.nearest && overlay.nearest.listing.quantity <= 0 &&
+        (origin?.isCustom || overlay.nearest.shop.node !== overlay.start)) {
+      const nNode = nodes.get(overlay.nearest.shop.node);
+      if (nNode && Number.isFinite(nNode.lat)) {
+        highlightNodes.add(nNode.id);
+        addBound(nNode.lat, nNode.lng);
+        const outMarker = new google.maps.Marker({
+          position: {lat: nNode.lat, lng: nNode.lng},
+          map,
+          icon: googleMarkerIcon(google, 'out'),
+          title: overlay.nearest.shop.name,
+          zIndex: 600,
+        });
+        outMarker.__kind = 'out';
+        outMarker.addListener('click', () => {
+          infoWindow.setContent(shopPopupHtml(overlay.nearest.shop, nNode, origin, overlay.nearest));
+          infoWindow.open(map, outMarker);
+        });
+        activeMarkers.push(outMarker);
+        markersByNode.set(nNode.id, outMarker);
+      }
+    }
+
+    if (overlay.match) {
+      const destNode = nodes.get(overlay.match.shop.node);
+      const available = overlay.match.listing.quantity > 0;
+      if (destNode && Number.isFinite(destNode.lat)) {
+        highlightNodes.add(destNode.id);
+        addBound(destNode.lat, destNode.lng);
+        if (origin?.isCustom || destNode.id !== overlay.start) {
+          const kind = available ? 'store' : 'out';
+          const shopMarker = new google.maps.Marker({
+            position: {lat: destNode.lat, lng: destNode.lng},
+            map,
+            icon: googleMarkerIcon(google, kind),
+            title: overlay.match.shop.name,
+            zIndex: 700,
+          });
+          shopMarker.__kind = kind;
+          shopMarker.addListener('click', () => {
+            infoWindow.setContent(shopPopupHtml(overlay.match.shop, destNode, origin, overlay.match));
+            infoWindow.open(map, shopMarker);
+          });
+          activeMarkers.push(shopMarker);
+          markersByNode.set(destNode.id, shopMarker);
+        }
+      }
+    }
+
+    for (const [nodeId, list] of shopsByNode) {
+      if (highlightNodes.has(nodeId)) continue;
+      const node = nodes.get(nodeId);
+      if (!node || !Number.isFinite(node.lat)) continue;
+      const shop = list[0];
+      const dot = new google.maps.Marker({
+        position: {lat: node.lat, lng: node.lng},
+        map,
+        icon: googleMarkerIcon(google, 'dot'),
+        title: shop.name,
+        zIndex: 100,
+      });
+      dot.__kind = 'dot';
+      dot.addListener('click', () => {
+        infoWindow.setContent(shopPopupHtml(shop, node, origin));
+        infoWindow.open(map, dot);
+      });
+      activeMarkers.push(dot);
+      markersByNode.set(nodeId, dot);
+    }
+
+    if (pointCount > 1) {
+      map.fitBounds(bounds, fitPadding());
+    } else if (pointCount === 1) {
+      map.panTo(bounds.getCenter());
+      map.setZoom(15);
+    }
+  }
+
+  let spotlightNodeId = null;
+  function highlightShop(nodeId) {
+    if (spotlightNodeId !== null && markersByNode.has(spotlightNodeId)) {
+      const prev = markersByNode.get(spotlightNodeId);
+      prev.setIcon(googleMarkerIcon(google, prev.__kind || 'dot', false));
+    }
+    spotlightNodeId = nodeId ?? null;
+    if (spotlightNodeId !== null && markersByNode.has(spotlightNodeId)) {
+      const next = markersByNode.get(spotlightNodeId);
+      next.setIcon(googleMarkerIcon(google, next.__kind || 'dot', true));
+    }
+  }
+
+  emit();
+  paintOverlay(options);
+
+  return {
+    update(next) { paintOverlay(next); },
+    zoom(delta) { map.setZoom((map.getZoom() || 15) + (delta > 0 ? 1 : -1)); },
+    setSatellite(enabled) {
+      satellite = enabled;
+      map.setMapTypeId(satellite ? google.maps.MapTypeId.HYBRID : google.maps.MapTypeId.ROADMAP);
+      emit();
+    },
+    setTheme(isDark) {
+      darkMode = Boolean(isDark);
+      map.setOptions({styles: darkMode ? GOOGLE_DARK_STYLES : []});
+    },
+    setDockOpen(open) {
+      dockOpen = Boolean(open);
+    },
+    highlightShop,
+    fitAllLahore() {
+      const bounds = new google.maps.LatLngBounds();
+      for (const node of nodes.values()) {
+        if (Number.isFinite(node.lat)) bounds.extend({lat: node.lat, lng: node.lng});
+      }
+      map.fitBounds(bounds, fitPadding());
+    },
+    setFullscreen(enabled) {
+      map.setOptions({gestureHandling: enabled ? 'greedy' : (options.hero ? 'cooperative' : 'greedy')});
+      setTimeout(() => google.maps.event.trigger(map, 'resize'), 60);
+    },
+    disconnect() {
+      clearLayers();
+      infoWindow.close();
+      container.innerHTML = '';
+    },
+  };
+}
+
+// ---------- Unified Map Controller (Google Maps JS API -> OpenStreetMap Leaflet -> Offline Canvas) ----------
+
+export function createMap(container, data, initial = {}) {
+  const nodes = new Map(data.nodes.map(node => [node.id, node]));
+  const shopNodes = new Set(data.shops.map(shop => shop.node));
+  const shopsByNode = new Map();
+  for (const shop of data.shops) {
+    if (!shopsByNode.has(shop.node)) shopsByNode.set(shop.node, []);
+    shopsByNode.get(shop.node).push(shop);
+  }
+  const groups = new Map();
+  for (const node of nodes.values()) {
+    if (!groups.has(node.area)) groups.set(node.area, []);
+    groups.get(node.area).push(node);
+  }
+
+  let latestOverlay = {...initial};
+  let satellite = false;
+  let disconnected = false;
+
+  const reportStatus = status => {
+    if (!disconnected && typeof initial.onStatusChange === 'function') {
+      initial.onStatusChange(status);
+    }
+  };
+
+  let engine = createCanvasEngine(container, data, nodes, shopNodes, groups, latestOverlay);
+  reportStatus({
+    provider: 'offline',
+    providerLabel: hasGeoCoordinates(data) ? 'Loading map…' : 'Offline map',
+    satellite,
+  });
+
+  function mountLeaflet() {
+    return loadLeaflet().then(L => {
+      if (disconnected) return;
+      engine?.disconnect();
+      engine = createLeafletEngine(L, container, data, nodes, shopsByNode, latestOverlay, reportStatus);
+      if (satellite) engine.setSatellite(true);
+    }).catch(() => {
+      if (disconnected) return;
+      reportStatus({provider: 'offline', providerLabel: 'Offline map', satellite: false});
+    });
+  }
+
+  function mountPreferred() {
+    if (!hasGeoCoordinates(data)) return;
+    const gmapsKey = getGoogleMapsKey();
+    if (gmapsKey) {
+      loadGoogleMaps(gmapsKey).then(google => {
+        if (disconnected) return;
+        engine?.disconnect();
+        engine = createGoogleMapsEngine(google, container, data, nodes, shopsByNode, latestOverlay, reportStatus);
+        if (satellite) engine.setSatellite(true);
+      }).catch(() => {
+        if (!disconnected) mountLeaflet();
+      });
+    } else {
+      mountLeaflet();
+    }
+  }
+
+  mountPreferred();
+
+  return {
+    update(next) {
+      latestOverlay = {...latestOverlay, ...next};
+      engine?.update(latestOverlay);
+    },
+    zoom(delta) {
+      engine?.zoom(delta);
+    },
+    toggleSatellite() {
+      satellite = !satellite;
+      engine?.setSatellite(satellite);
+      return satellite;
+    },
+    setTheme(isDark) {
+      engine?.setTheme?.(isDark);
+      engine?.update?.(latestOverlay);
+    },
+    setDockOpen(open) {
+      latestOverlay.dockOpen = Boolean(open);
+      engine?.setDockOpen?.(Boolean(open));
+    },
+    highlightShop(nodeId) {
+      engine?.highlightShop?.(nodeId);
+    },
+    reloadProvider() {
+      mountPreferred();
+    },
+    fitAllLahore() {
+      engine?.fitAllLahore?.();
+    },
+    setFullscreen(enabled) {
+      engine?.setFullscreen?.(enabled);
+    },
+    disconnect() {
+      disconnected = true;
+      engine?.disconnect();
+    },
+  };
+}

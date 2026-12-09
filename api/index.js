@@ -1,0 +1,688 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const EARTH_RADIUS = 6371000.0;
+const MAX_ID = 1000000;
+const MAX_QTY = 1000000;
+const MAX_PRICE = 100000000;
+
+function haversineMeters(lat1, lng1, lat2, lng2) {
+  const rad = d => (d * Math.PI) / 180;
+  const dLat = rad(lat2 - lat1);
+  const dLng = rad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_RADIUS * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+}
+
+function normalized(value) {
+  return String(value ?? '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+function splitWords(text) {
+  return normalized(text).match(/[a-z0-9]+/g) || [];
+}
+
+function parseKeywords(raw) {
+  const out = [];
+  const seen = new Set();
+  for (const part of String(raw ?? '').split(/[|;]/)) {
+    const k = normalized(part);
+    if (k && !seen.has(k)) {
+      seen.add(k);
+      out.push(k);
+    }
+  }
+  return out;
+}
+
+function withinEditDistanceOne(a, b) {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > 1) return false;
+  let i = 0, j = 0, diffs = 0;
+  while (i < m && j < n) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+    } else {
+      if (++diffs > 1) return false;
+      if (m > n) i++;
+      else if (n > m) j++;
+      else {
+        i++;
+        j++;
+      }
+    }
+  }
+  if (i < m || j < n) diffs++;
+  return diffs <= 1;
+}
+
+function parseCsvLine(line) {
+  const fields = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (ch === '"') {
+        quoted = false;
+      } else {
+        field += ch;
+      }
+    } else if (ch === ',') {
+      fields.push(field);
+      field = '';
+    } else if (ch === '"' && field.length === 0) {
+      quoted = true;
+    } else {
+      field += ch;
+    }
+  }
+  fields.push(field);
+  return fields;
+}
+
+function readCsv(filePath) {
+  const raw = fs.readFileSync(filePath, 'utf8');
+  return raw
+    .split(/\r?\n/)
+    .filter(line => line.length > 0)
+    .map(parseCsvLine);
+}
+
+// ---------- Self-Balancing AVL Tree for Spatial Nearest-Node Lookup ----------
+
+class AVLTree {
+  constructor() {
+    this.root = null;
+  }
+
+  heightOf(node) {
+    return node ? node.height : 0;
+  }
+
+  balanceFactor(node) {
+    return node ? this.heightOf(node.left) - this.heightOf(node.right) : 0;
+  }
+
+  updateHeight(node) {
+    node.height = 1 + Math.max(this.heightOf(node.left), this.heightOf(node.right));
+  }
+
+  rotateRight(y) {
+    const x = y.left;
+    const t2 = x.right;
+    y.left = t2;
+    this.updateHeight(y);
+    x.right = y;
+    this.updateHeight(x);
+    return x;
+  }
+
+  rotateLeft(x) {
+    const y = x.right;
+    const t2 = y.left;
+    x.right = t2;
+    this.updateHeight(x);
+    y.left = x;
+    this.updateHeight(y);
+    return y;
+  }
+
+  insertNode(node, point) {
+    if (!node) return {point, height: 1, left: null, right: null};
+    const cmp =
+      point.lat !== node.point.lat
+        ? point.lat - node.point.lat
+        : point.lng !== node.point.lng
+          ? point.lng - node.point.lng
+          : point.id - node.point.id;
+    if (cmp < 0) node.left = this.insertNode(node.left, point);
+    else node.right = this.insertNode(node.right, point);
+
+    this.updateHeight(node);
+    const balance = this.balanceFactor(node);
+    if (balance > 1) {
+      if (this.balanceFactor(node.left) < 0) node.left = this.rotateLeft(node.left);
+      return this.rotateRight(node);
+    }
+    if (balance < -1) {
+      if (this.balanceFactor(node.right) > 0) node.right = this.rotateRight(node.right);
+      return this.rotateLeft(node);
+    }
+    return node;
+  }
+
+  build(nodesMap) {
+    this.root = null;
+    for (const node of nodesMap.values()) {
+      if (node.selectable && Number.isFinite(node.lat) && Number.isFinite(node.lng)) {
+        this.root = this.insertNode(this.root, {id: node.id, lat: node.lat, lng: node.lng});
+      }
+    }
+  }
+
+  nearest(lat, lng) {
+    if (!this.root) return null;
+    let bestId = -1;
+    let bestMeters = Infinity;
+    const visit = branch => {
+      if (!branch) return;
+      const dist = haversineMeters(lat, lng, branch.point.lat, branch.point.lng);
+      if (dist < bestMeters || (dist === bestMeters && branch.point.id < bestId)) {
+        bestMeters = dist;
+        bestId = branch.point.id;
+      }
+      const near = lat < branch.point.lat ? branch.left : branch.right;
+      const far = lat < branch.point.lat ? branch.right : branch.left;
+      visit(near);
+      const latMeters = haversineMeters(lat, lng, branch.point.lat, lng);
+      if (latMeters < bestMeters) visit(far);
+    };
+    visit(this.root);
+    return bestId < 0 ? null : {id: bestId, meters: Math.round(bestMeters)};
+  }
+}
+
+// ---------- Multi-Product Prefix Trie ----------
+
+class Trie {
+  constructor() {
+    this.root = {children: new Map(), products: []};
+  }
+
+  insert(key, productId) {
+    let branch = this.root;
+    for (const ch of key) {
+      if (!branch.children.has(ch)) {
+        branch.children.set(ch, {children: new Map(), products: []});
+      }
+      branch = branch.children.get(ch);
+    }
+    if (!branch.products.includes(productId)) branch.products.push(productId);
+  }
+
+  prefix(key, limit) {
+    let branch = this.root;
+    for (const ch of key) {
+      branch = branch.children.get(ch);
+      if (!branch) return [];
+    }
+    const result = [];
+    const seen = new Set();
+    const collect = node => {
+      if (result.length >= limit) return;
+      for (const id of node.products) {
+        if (result.length >= limit) return;
+        if (!seen.has(id)) {
+          seen.add(id);
+          result.push(id);
+        }
+      }
+      const keys = [...node.children.keys()].sort();
+      for (const k of keys) {
+        if (result.length >= limit) break;
+        collect(node.children.get(k));
+      }
+    };
+    collect(branch);
+    return result;
+  }
+}
+
+// ---------- Market Engine (mirrors src/nearstock.cpp) ----------
+
+class Market {
+  constructor(dataDir) {
+    this.area = {name: 'Lahore', defaultNode: 0, mapStyle: 'city'};
+    this.nodes = new Map();
+    this.roads = [];
+    this.adjacency = new Map();
+    this.products = new Map();
+    this.shops = new Map();
+    this.byProduct = new Map();
+    this.productNames = new Map();
+    this.aliasNames = new Map();
+    this.trie = new Trie();
+    this.keywordTrie = new Trie();
+    this.spatialIndex = new AVLTree();
+
+    const areaFile = path.join(dataDir, 'area.csv');
+    if (fs.existsSync(areaFile)) {
+      const [row] = readCsv(areaFile);
+      if (row) this.area = {name: row[0], defaultNode: Number(row[1]), mapStyle: row[2]};
+    }
+
+    for (const f of readCsv(path.join(dataDir, 'nodes.csv'))) {
+      const id = Number(f[0]);
+      const lat = f.length >= 8 && f[6] !== '' ? Number(f[6]) : undefined;
+      const lng = f.length >= 8 && f[7] !== '' ? Number(f[7]) : undefined;
+      const node = {
+        id,
+        name: f[1],
+        x: Number(f[2]),
+        y: Number(f[3]),
+        selectable: Number(f[4]) === 1,
+        area: f[5] || '',
+        ...(Number.isFinite(lat) && Number.isFinite(lng) ? {lat, lng} : {}),
+      };
+      this.nodes.set(id, node);
+      this.adjacency.set(id, []);
+    }
+    this.spatialIndex.build(this.nodes);
+
+    for (const f of readCsv(path.join(dataDir, 'roads.csv'))) {
+      const road = {from: Number(f[0]), to: Number(f[1]), meters: Number(f[2]), name: f[3]};
+      const idx = this.roads.length;
+      this.roads.push(road);
+      this.adjacency.get(road.from).push(idx);
+      this.adjacency.get(road.to).push(idx);
+    }
+
+    for (const f of readCsv(path.join(dataDir, 'seed.csv'))) {
+      const type = f[0];
+      if (type === 'type') continue;
+      const id = Number(f[1]);
+      if (type === 'product') {
+        const keywords = f.length > 4 && f[4] ? parseKeywords(f[4]) : [];
+        const product = {id, name: f[2], category: f[3], keywords};
+        this.products.set(id, product);
+        this.productNames.set(normalized(product.name), id);
+        this.indexProduct(product);
+      } else if (type === 'shop') {
+        this.shops.set(id, {
+          id,
+          node: Number(f[2]),
+          name: f[3],
+          owner: f[4],
+          phone: f[5],
+          category: f[6],
+        });
+      } else if (type === 'stock') {
+        const shop = Number(f[2]);
+        const qty = Number(f[3]);
+        const price = Number(f[4]);
+        const updated = f[5] || '';
+        if (!this.byProduct.has(id)) this.byProduct.set(id, new Map());
+        this.byProduct.get(id).set(shop, {
+          product: id,
+          shop,
+          quantity: qty < 0 ? null : qty,
+          price,
+          updated: updated || null,
+        });
+      }
+    }
+  }
+
+  indexProduct(product) {
+    const key = normalized(product.name);
+    this.trie.insert(key, product.id);
+    for (const word of splitWords(key)) {
+      if (word.length >= 2) this.keywordTrie.insert(word, product.id);
+    }
+    for (const alias of product.keywords) {
+      const norm = normalized(alias);
+      if (!norm) continue;
+      this.keywordTrie.insert(norm, product.id);
+      if (!this.aliasNames.has(norm)) this.aliasNames.set(norm, []);
+      const list = this.aliasNames.get(norm);
+      if (!list.includes(product.id)) list.push(product.id);
+      for (const word of splitWords(norm)) {
+        if (word.length >= 2) this.keywordTrie.insert(word, product.id);
+      }
+    }
+  }
+
+  suggest(prefix, limit = 8) {
+    const q = normalized(prefix);
+    const results = [];
+    const seen = new Set();
+    const push = id => {
+      if (results.length >= limit || seen.has(id)) return;
+      seen.add(id);
+      results.push(this.products.get(id));
+    };
+
+    if (!q) {
+      for (const id of this.trie.prefix('', limit)) push(id);
+      return results;
+    }
+
+    if (this.productNames.has(q)) push(this.productNames.get(q));
+    for (const id of this.trie.prefix(q, limit)) push(id);
+    if (this.aliasNames.has(q)) {
+      for (const id of this.aliasNames.get(q)) push(id);
+    }
+    if (results.length < limit) {
+      for (const id of this.keywordTrie.prefix(q, limit * 2)) push(id);
+    }
+    if (results.length < limit) {
+      const queryWords = splitWords(q);
+      for (const [id, product] of this.products) {
+        if (results.length >= limit) break;
+        if (seen.has(id)) continue;
+        const normName = normalized(product.name);
+        let matched = normName.includes(q) || product.keywords.some(kw => kw.includes(q));
+        if (!matched && queryWords.length > 1) {
+          const haystack = `${normName} ${product.keywords.join(' ')}`;
+          matched = queryWords.every(w => haystack.includes(w));
+        }
+        if (matched) push(id);
+      }
+    }
+    if (results.length < limit && q.length >= 4 && !q.includes(' ')) {
+      for (const [id, product] of this.products) {
+        if (results.length >= limit) break;
+        if (seen.has(id)) continue;
+        const matched =
+          splitWords(product.name).some(w => withinEditDistanceOne(q, w)) ||
+          product.keywords.some(kw =>
+            withinEditDistanceOne(q, kw) || splitWords(kw).some(w => withinEditDistanceOne(q, w))
+          );
+        if (matched) push(id);
+      }
+    }
+    return results;
+  }
+
+  search(productId, start, radius, limit = 6) {
+    if (!this.nodes.has(start)) throw new Error('Choose a valid starting location.');
+    const product = this.products.get(productId);
+    if (!product) throw new Error('Choose a product from the catalog.');
+    if (radius < 0) throw new Error('The search radius cannot be negative.');
+
+    const listings = this.byProduct.get(productId);
+    if (!listings) return {product, nearest: null, available: []};
+
+    // Dijkstra shortest path within radius
+    const dist = new Map([[start, 0]]);
+    const prev = new Map();
+    const heap = [[0, start]];
+    const popMin = () => {
+      const top = heap[0];
+      const last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        let i = 0;
+        while (true) {
+          let s = i;
+          const l = 2 * i + 1, r = 2 * i + 2;
+          if (l < heap.length && heap[l][0] < heap[s][0]) s = l;
+          if (r < heap.length && heap[r][0] < heap[s][0]) s = r;
+          if (s === i) break;
+          [heap[i], heap[s]] = [heap[s], heap[i]];
+          i = s;
+        }
+      }
+      return top;
+    };
+    const pushHeap = item => {
+      heap.push(item);
+      let i = heap.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heap[p][0] <= heap[i][0]) break;
+        [heap[p], heap[i]] = [heap[i], heap[p]];
+        i = p;
+      }
+    };
+
+    while (heap.length) {
+      const [curDist, node] = popMin();
+      if (curDist !== dist.get(node)) continue;
+      for (const roadIdx of this.adjacency.get(node) || []) {
+        const road = this.roads[roadIdx];
+        const next = node === road.from ? road.to : road.from;
+        if (road.meters > radius - curDist) continue;
+        const nextDist = curDist + road.meters;
+        if (dist.has(next) && dist.get(next) <= nextDist) continue;
+        dist.set(next, nextDist);
+        prev.set(next, {node, roadIdx});
+        pushHeap([nextDist, next]);
+      }
+    }
+
+    const candidates = [];
+    for (const [shopId, listing] of listings) {
+      const shop = this.shops.get(shopId);
+      if (!shop || !dist.has(shop.node)) continue;
+      candidates.push({meters: dist.get(shop.node), price: listing.price, shopId, shop, listing});
+    }
+    candidates.sort((a, b) => a.meters - b.meters || a.price - b.price || a.shopId - b.shopId);
+
+    const buildMatch = cand => {
+      const nodePath = [cand.shop.node];
+      const steps = [];
+      let cur = cand.shop.node;
+      while (cur !== start) {
+        const parent = prev.get(cur);
+        const road = this.roads[parent.roadIdx];
+        steps.push({to: cur, meters: road.meters, road: road.name});
+        cur = parent.node;
+        nodePath.push(cur);
+      }
+      nodePath.reverse();
+      steps.reverse();
+      return {
+        shop: {
+          id: cand.shop.id,
+          node: cand.shop.node,
+          name: cand.shop.name,
+          phone: cand.shop.phone,
+          category: cand.shop.category,
+        },
+        listing: cand.listing,
+        distance: cand.meters,
+        path: nodePath,
+        steps,
+      };
+    };
+
+    const nearest = candidates.length ? buildMatch(candidates[0]) : null;
+    const available = candidates
+      .filter(c => (c.listing.quantity || 0) > 0)
+      .slice(0, limit)
+      .map(buildMatch);
+    return {product, nearest, available};
+  }
+}
+
+let cachedMarket = null;
+function getMarket() {
+  if (!cachedMarket) {
+    const dataDir = path.join(process.cwd(), 'data', 'lahore');
+    cachedMarket = new Market(dataDir);
+  }
+  return cachedMarket;
+}
+
+function jsonResponse(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+function parseIntParam(raw, label, min, max) {
+  const n = Number(raw);
+  if (raw === null || raw === '' || !Number.isInteger(n) || n < min || n > max) {
+    throw new Error(`Enter a valid ${label}.`);
+  }
+  return n;
+}
+
+function parseFloatParam(raw, label, min, max) {
+  const n = Number(raw);
+  if (raw === null || raw === '' || !Number.isFinite(n) || n < min || n > max) {
+    throw new Error(`Enter a valid ${label}.`);
+  }
+  return n;
+}
+
+function cleanText(value, label, maxLen = 100) {
+  const s = String(value ?? '').trim();
+  if (!s || s.length > maxLen) throw new Error(`Enter a valid ${label}.`);
+  return s;
+}
+
+export async function GET(request) {
+  try {
+    const market = getMarket();
+    const url = new URL(request.url);
+    const route = url.pathname.replace(/^\/api\/?/, '');
+
+    if (route === 'bootstrap') {
+      return jsonResponse({
+        neighborhood: market.area.name,
+        defaultNode: market.area.defaultNode,
+        mapStyle: market.area.mapStyle,
+        nodes: [...market.nodes.values()],
+        roads: market.roads,
+        shops: [...market.shops.values()].map(({owner, ...rest}) => rest),
+        products: [...market.products.values()],
+      });
+    }
+
+    if (route === 'nearest-node') {
+      const lat = parseFloatParam(url.searchParams.get('lat'), 'latitude', -90, 90);
+      const lng = parseFloatParam(url.searchParams.get('lng'), 'longitude', -180, 180);
+      const found = market.spatialIndex.nearest(lat, lng);
+      if (!found) throw new Error('This dataset does not include GPS coordinates.');
+      const node = market.nodes.get(found.id);
+      return jsonResponse({
+        node: {id: node.id, name: node.name, area: node.area, lat: node.lat, lng: node.lng},
+        meters: found.meters,
+      });
+    }
+
+    if (route === 'suggestions') {
+      const q = url.searchParams.get('q') || '';
+      if (q.length > 100) throw new Error('Search terms can be up to 100 bytes.');
+      return jsonResponse(market.suggest(q));
+    }
+
+    if (route === 'search') {
+      const product = parseIntParam(url.searchParams.get('product'), 'product', 1, MAX_ID);
+      const node = parseIntParam(url.searchParams.get('node'), 'starting location', 0, MAX_ID);
+      const radius = parseIntParam(url.searchParams.get('radius'), 'search radius', 0, 50000);
+      const limitRaw = url.searchParams.get('limit');
+      const limit = limitRaw !== null ? parseIntParam(limitRaw, 'limit', 1, 20) : 6;
+      return jsonResponse(market.search(product, node, radius, limit));
+    }
+
+    if (route === 'inventory') {
+      const shopId = parseIntParam(url.searchParams.get('shop'), 'shop', 1, MAX_ID);
+      const shop = market.shops.get(shopId);
+      if (!shop) throw new Error('Choose a registered shop.');
+      const rows = [];
+      for (const [productId, shopsMap] of market.byProduct) {
+        const listing = shopsMap.get(shopId);
+        if (listing) rows.push({product: market.products.get(productId), listing});
+      }
+      rows.sort((a, b) => a.product.name.localeCompare(b.product.name));
+      return jsonResponse({shop, rows});
+    }
+
+    return jsonResponse({error: 'Not found.'}, 404);
+  } catch (error) {
+    return jsonResponse({error: error.message || 'Invalid request.'}, 400);
+  }
+}
+
+export async function POST(request) {
+  try {
+    const market = getMarket();
+    const url = new URL(request.url);
+    const route = url.pathname.replace(/^\/api\/?/, '');
+    const data = await request.json();
+
+    if (route === 'shop') {
+      let id = parseIntParam(data.id, 'shop', 0, MAX_ID);
+      const node = parseIntParam(data.node, 'location', 0, MAX_ID);
+      if (!market.nodes.has(node) || !market.nodes.get(node).selectable) {
+        throw new Error('Choose a location on the neighborhood map.');
+      }
+      const name = cleanText(data.name, 'shop name');
+      const owner = cleanText(data.owner, 'owner name');
+      const phone = cleanText(data.phone, 'phone number', 32);
+      const category = cleanText(data.category, 'shop category');
+      if (id === 0) id = market.shops.size ? Math.max(...market.shops.keys()) + 1 : 1;
+      const shop = {id, node, name, owner, phone, category};
+      market.shops.set(id, shop);
+      return jsonResponse(shop);
+    }
+
+    if (route === 'inventory') {
+      const shopId = parseIntParam(data.shop, 'shop', 1, MAX_ID);
+      if (!market.shops.has(shopId)) throw new Error('Choose a registered shop.');
+      let productId = parseIntParam(data.product, 'product', 0, MAX_ID);
+      const quantity =
+        data.quantity === null ? null : parseIntParam(data.quantity, 'quantity', 0, MAX_QTY);
+      const price = parseIntParam(data.price, 'price', 0, MAX_PRICE);
+
+      if (productId === 0) {
+        const name = cleanText(data.name, 'product name');
+        const key = normalized(name);
+        if (market.productNames.has(key)) {
+          productId = market.productNames.get(key);
+        } else {
+          productId = market.products.size ? Math.max(...market.products.keys()) + 1 : 1;
+          const product = {id: productId, name, category: cleanText(data.category, 'product category'), keywords: []};
+          market.products.set(productId, product);
+          market.productNames.set(key, productId);
+          market.indexProduct(product);
+        }
+      } else if (!market.products.has(productId)) {
+        throw new Error('Product not found.');
+      }
+
+      if (!market.byProduct.has(productId)) market.byProduct.set(productId, new Map());
+      const listing = {
+        product: productId,
+        shop: shopId,
+        quantity,
+        price,
+        updated: quantity === null ? null : new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
+      };
+      market.byProduct.get(productId).set(shopId, listing);
+      return jsonResponse(listing);
+    }
+
+    return jsonResponse({error: 'Not found.'}, 404);
+  } catch (error) {
+    return jsonResponse({error: error.message || 'Invalid request.'}, 400);
+  }
+}
+
+export async function DELETE(request) {
+  try {
+    const market = getMarket();
+    const url = new URL(request.url);
+    const route = url.pathname.replace(/^\/api\/?/, '');
+    if (route === 'inventory') {
+      const data = await request.json();
+      const shopId = parseIntParam(data.shop, 'shop', 1, MAX_ID);
+      const productId = parseIntParam(data.product, 'product', 1, MAX_ID);
+      const map = market.byProduct.get(productId);
+      if (!map || !map.has(shopId)) throw new Error('This inventory listing no longer exists.');
+      map.delete(shopId);
+      return jsonResponse({removed: true});
+    }
+    return jsonResponse({error: 'Not found.'}, 404);
+  } catch (error) {
+    return jsonResponse({error: error.message || 'Invalid request.'}, 400);
+  }
+}

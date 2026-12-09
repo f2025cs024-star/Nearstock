@@ -1,0 +1,55 @@
+from,to,meters,road
+Johar Town,PCSIR Phase II,1750,Canal Bank Road connector
+Johar Town,Faisal Town,2450,Khayaban-e-Firdousi connector
+Johar Town,Township,1950,Abdul Haque Road connector
+Johar Town,WAPDA Town,2950,Johar Town–WAPDA Town connector
+Faisal Town,Model Town,1900,Model Town Link Road connector
+Faisal Town,Garden Town,1900,Faisal Town–Garden Town connector
+Model Town,Township,3200,Link Road–Township connector
+Model Town,Cavalry Ground,4100,Model Town–Cavalry Ground connector
+Model Town,DHA Phase 3,4650,Ferozepur Road–Ghazi Road connector
+Garden Town,Muslim Town,1450,Canal Road connector
+Garden Town,Gulberg III,2400,Kalma Chowk–Gulberg connector
+Garden Town,Model Town,1950,Kalma Chowk–Model Town connector
+Muslim Town,Ichhra,1700,Wahdat Road–Ichhra connector
+Muslim Town,Allama Iqbal Town,2550,Wahdat Road connector
+Muslim Town,PCSIR Phase II,4100,Canal Bank Road connector
+Township,Green Town,2050,College Road connector
+Township,WAPDA Town,2450,Township–WAPDA Town connector
+Green Town,NFC Society,3000,Green Town–NFC connector
+WAPDA Town,PCSIR Phase II,2150,PCSIR–WAPDA Town connector
+WAPDA Town,Valencia,2550,WAPDA Town–Valencia connector
+WAPDA Town,NFC Society,2050,WAPDA Town–NFC connector
+Valencia,Lake City,3700,Raiwind Road connector
+Valencia,NFC Society,2400,Valencia–NFC connector
+Lake City,Bahria Town,6200,Raiwind Road–Bahria connector
+Bahria Town,Sabzazar,9900,Canal Bank Road south connector
+Allama Iqbal Town,Sabzazar,2800,Multan Road connector
+Allama Iqbal Town,Samanabad,2150,Scheme Mor–Samanabad connector
+Samanabad,Ichhra,2450,Ichhra–Samanabad connector
+Samanabad,Mozang,2850,Samanabad–Mozang connector
+Ichhra,Shadman,1150,Ferozepur Road connector
+Shadman,Mozang,1800,Shadman–Mozang connector
+Shadman,Gulberg III,2950,Main Boulevard–Shadman connector
+Mozang,Anarkali,1600,Temple Road–Anarkali connector
+Mozang,Gari Shahu,2400,The Mall east connector
+Anarkali,Walled City,1900,Circular Road connector
+Anarkali,Ravi Road,2550,Lower Mall connector
+Ravi Road,Walled City,1450,Azadi Chowk–Walled City connector
+Ravi Road,Shahdara,3200,Ravi Bridge connector
+Walled City,Gari Shahu,3500,Delhi Gate–Gari Shahu connector
+Gulberg III,Cavalry Ground,2950,MM Alam Road–Cavalry connector
+Gulberg III,Lahore Cantt,3400,Fortress Stadium connector
+Cavalry Ground,Lahore Cantt,2800,Walton Road–Cantt connector
+Cavalry Ground,DHA Phase 3,2600,Walton Road–DHA connector
+DHA Phase 3,DHA Phase 5,4150,Ghazi Road connector
+DHA Phase 5,DHA Phase 6,4100,Barki Road connector
+DHA Phase 5,Askari X,6550,Airport Road south connector
+DHA Phase 6,Askari X,6700,Airport Road east connector
+Lahore Cantt,Askari X,3850,Airport Road connector
+Lahore Cantt,Mughalpura,3600,Canal Road–Cantt connector
+Mughalpura,Gari Shahu,2500,Allama Iqbal Road connector
+Mughalpura,Baghbanpura,2350,GT Road–Mughalpura connector
+Mughalpura,Harbanspura,4350,Canal Bank Road east connector
+Baghbanpura,Harbanspura,2950,GT Road east connector
+Harbanspura,Askari X,4100,Harbanspura–Askari connector

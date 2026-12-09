@@ -1,0 +1,9 @@
+/build/
+/data/state.csv
+/data/*.tmp
+/data/lahore/state.csv
+/data/lahore/*.tmp
+/web/NearStock.zip
+/web/NearStock.zip.tmp
+/web/NearStock-Windows-x64.zip
+/web/NearStock-Windows-x64.zip.tmp

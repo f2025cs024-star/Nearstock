@@ -1,0 +1,224 @@
+0,1,207,Khayaban-e-Firdousi
+0,2,310,Abdul Haque Road
+0,3,419,Johar Town G1 Market Road
+1,2,295,Abdul Haque Road Link
+2,3,726,Johar Town G1 Market Access
+4,5,164,Main Boulevard
+4,6,322,MM Alam Road
+4,7,419,Ghalib Market Road
+5,6,380,MM Alam Road Link
+6,7,635,Ghalib Market Access
+8,9,178,Link Road
+8,10,316,Circular Road
+8,11,423,Model Town C-Block Market Road
+9,10,340,Circular Road Link
+10,11,360,Model Town C-Block Market Access
+12,13,173,Akbar Chowk
+12,14,289,Civic Centre
+12,15,432,Faisal Town Market Road
+13,14,332,Civic Centre Link
+14,15,206,Faisal Town Market Access
+16,17,208,Barkat Market
+16,18,304,New Garden Town
+16,19,419,Garden Town Aibak Market Road
+17,18,218,New Garden Town Link
+18,19,115,Garden Town Aibak Market Access
+20,21,196,Wahdat Road
+20,22,319,New Muslim Town
+20,23,427,Muslim Town Market Road
+21,22,516,New Muslim Town Link
+22,23,662,Muslim Town Market Access
+24,25,163,College Road
+24,26,300,Hamdard Chowk
+24,27,424,Township Sector B Road
+25,26,477,Hamdard Chowk Link
+26,27,305,Township Sector B Access
+28,29,249,Bagrian Chowk
+28,30,337,College Road
+28,31,456,Green Town Market Road
+29,30,143,College Road Link
+30,31,350,Green Town Market Access
+32,33,159,Phase I Main Boulevard
+32,34,314,Round Market
+32,35,418,WAPDA Town F1 Market Road
+33,34,218,Round Market Link
+34,35,431,WAPDA Town F1 Market Access
+36,37,196,Valencia Roundabout
+36,38,308,Valencia Entrance
+36,39,422,Valencia H-Block Market Road
+37,38,149,Valencia Entrance Link
+38,39,537,Valencia H-Block Market Access
+40,41,175,PCSIR Gate
+40,42,311,Canal Road
+40,43,432,PCSIR Market Road
+41,42,133,Canal Road Link
+42,43,446,PCSIR Market Access
+44,45,129,NFC Main Boulevard
+44,46,289,NFC Phase I
+44,47,422,NFC Market Road
+45,46,419,NFC Phase I Link
+46,47,325,NFC Market Access
+48,49,178,Canal Bank Road
+48,50,306,Sector C Main Boulevard
+48,51,438,Talwar Chowk Commercial Road
+49,50,214,Sector C Main Boulevard Link
+50,51,158,Talwar Chowk Commercial Access
+52,53,258,Raiwind Road
+52,54,327,Lake City Main Boulevard
+52,55,457,Lake City M7 Commercial Road
+53,54,177,Lake City Main Boulevard Link
+54,55,376,Lake City M7 Commercial Access
+56,57,179,Main Boulevard
+56,58,309,Scheme Mor
+56,59,423,Moon Market Road
+57,58,393,Scheme Mor Link
+58,59,447,Moon Market Access
+60,61,169,Multan Road
+60,62,315,Liaquat Chowk
+60,63,421,Sabzazar G-Block Market Road
+61,62,211,Liaquat Chowk Link
+62,63,592,Sabzazar G-Block Market Access
+64,65,194,First Roundabout
+64,66,317,Second Roundabout
+64,67,422,Samanabad Market Road
+65,66,364,Second Roundabout Link
+66,67,739,Samanabad Market Access
+68,69,178,Ferozepur Road
+68,70,296,Ichhra Metro
+68,71,416,Ichhra Market Road
+69,70,399,Ichhra Metro Link
+70,71,503,Ichhra Market Access
+72,73,172,Shadman Main Road
+72,74,412,Services Hospital Area
+72,75,444,Shadman Roundabout Road
+73,74,240,Services Hospital Area Link
+74,75,606,Shadman Roundabout Access
+76,77,174,Temple Road
+76,78,311,Abid Market
+76,79,413,Mozang Bazaar Road
+77,78,343,Abid Market Link
+78,79,728,Mozang Bazaar Access
+80,81,213,New Anarkali
+80,82,313,The Mall
+80,83,420,Anarkali Bazaar Road
+81,82,271,The Mall Link
+82,83,106,Anarkali Bazaar Access
+84,85,182,Kashmiri Bazaar
+84,86,310,Mochi Gate
+84,87,408,Rang Mahal Bazaar Road
+85,86,208,Mochi Gate Link
+86,87,489,Rang Mahal Bazaar Access
+88,89,196,Ravi Road
+88,90,304,Timber Market
+88,91,408,Ravi Road Market Road
+89,90,107,Timber Market Link
+90,91,712,Ravi Road Market Access
+92,93,206,GT Road
+92,94,302,Begum Kot Road
+92,95,421,Shahdara Market Road
+93,94,153,Begum Kot Road Link
+94,95,119,Shahdara Market Access
+96,97,179,Walton Road
+96,98,320,Cavalry Bridge
+96,99,422,Cavalry Commercial Area Road
+97,98,185,Cavalry Bridge Link
+98,99,395,Cavalry Commercial Area Access
+100,101,183,Abid Majeed Road
+100,102,305,Fortress Stadium
+100,103,409,Cantt Sarwar Road Market Road
+101,102,140,Fortress Stadium Link
+102,103,283,Cantt Sarwar Road Market Access
+104,105,174,Packages Mall Area
+104,106,313,Ghazi Road
+104,107,421,DHA Phase 3 Z-Block Road
+105,106,486,Ghazi Road Link
+106,107,733,DHA Phase 3 Z-Block Access
+108,109,184,C Block
+108,110,303,Lalik Chowk Area
+108,111,409,DHA Phase 5 J-Block Road
+109,110,211,Lalik Chowk Area Link
+110,111,294,DHA Phase 5 J-Block Access
+112,113,184,MB Commercial
+112,114,302,Defence Raya Area
+112,115,417,DHA Phase 6 CCA Road
+113,114,391,Defence Raya Area Link
+114,115,178,DHA Phase 6 CCA Access
+116,117,183,Airport Road
+116,118,299,Sector A
+116,119,421,Askari X Market Road
+117,118,641,Sector A Link
+118,119,1019,Askari X Market Access
+120,121,174,Canal Road
+120,122,311,Railway Workshops Area
+120,123,402,Lal Pul Market Road
+121,122,138,Railway Workshops Area Link
+122,123,91,Lal Pul Market Access
+124,125,198,GT Road
+124,126,302,Shalamar Chowk
+124,127,418,Baghbanpura Market Road
+125,126,121,Shalamar Chowk Link
+126,127,263,Baghbanpura Market Access
+128,129,177,Canal Bank Road
+128,130,293,Harbanspura Bridge
+128,131,418,Harbanspura Market Road
+129,130,238,Harbanspura Bridge Link
+130,131,527,Harbanspura Market Access
+132,133,179,Allama Iqbal Road
+132,134,306,Empress Road
+132,135,416,Gari Shahu Market Road
+133,134,419,Empress Road Link
+134,135,430,Gari Shahu Market Access
+0,40,2698,Canal Bank Road connector
+0,12,5070,Khayaban-e-Firdousi connector
+0,24,6430,Abdul Haque Road connector
+0,32,6005,Johar Town–WAPDA Town connector
+12,8,4026,Model Town Link Road connector
+12,16,5279,Faisal Town–Garden Town connector
+8,24,5045,Link Road–Township connector
+8,96,7305,Model Town–Cavalry Ground connector
+8,104,7990,Ferozepur Road–Ghazi Road connector
+16,20,3875,Canal Road connector
+16,4,2548,Kalma Chowk–Gulberg connector
+16,8,3188,Kalma Chowk–Model Town connector
+20,68,2553,Wahdat Road–Ichhra connector
+20,56,5706,Wahdat Road connector
+20,40,9190,Canal Bank Road connector
+24,28,4205,College Road connector
+24,32,6396,Township–WAPDA Town connector
+28,44,4309,Green Town–NFC connector
+32,40,7144,PCSIR–WAPDA Town connector
+32,36,4331,WAPDA Town–Valencia connector
+32,44,4633,WAPDA Town–NFC connector
+36,52,9805,Raiwind Road connector
+36,44,4778,Valencia–NFC connector
+52,48,9224,Raiwind Road–Bahria connector
+48,60,24548,Canal Bank Road south connector
+56,60,2578,Multan Road connector
+56,64,5024,Scheme Mor–Samanabad connector
+64,68,2689,Ichhra–Samanabad connector
+64,76,4925,Samanabad–Mozang connector
+68,72,3818,Ferozepur Road connector
+72,76,3417,Shadman–Mozang connector
+72,4,5661,Main Boulevard–Shadman connector
+76,80,1942,Temple Road–Anarkali connector
+76,132,3775,The Mall east connector
+80,84,3149,Circular Road connector
+80,88,5843,Lower Mall connector
+88,84,3871,Azadi Chowk–Walled City connector
+88,92,9253,Ravi Bridge connector
+84,132,5281,Delhi Gate–Gari Shahu connector
+4,96,4113,MM Alam Road–Cavalry connector
+4,100,4929,Fortress Stadium connector
+96,100,4096,Walton Road–Cantt connector
+96,104,5341,Walton Road–DHA connector
+104,108,4703,Ghazi Road connector
+108,112,5549,Barki Road connector
+108,116,9874,Airport Road south connector
+112,116,10990,Airport Road east connector
+100,116,6776,Airport Road connector
+100,120,6406,Canal Road–Cantt connector
+120,132,3261,Allama Iqbal Road connector
+120,124,3819,GT Road–Mughalpura connector
+120,128,6199,Canal Bank Road east connector
+124,128,6344,GT Road east connector
+128,116,8956,Harbanspura–Askari connector

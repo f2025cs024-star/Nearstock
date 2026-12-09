@@ -1,0 +1,85 @@
+type,id,field_1,field_2,field_3,field_4,field_5
+product,1,AA Batteries,Household
+product,2,Milk 1 L,Groceries
+product,3,Bread,Groceries
+product,4,First Aid Kit,Health
+product,5,AAA Batteries,Household
+product,6,LED Bulb 9 W,Household
+product,7,Flour 1 kg,Groceries
+product,8,Eggs 6 Pack,Groceries
+product,9,Drinking Water 1.5 L,Groceries
+product,10,Bandages,Health
+product,11,Hand Soap,Household
+product,12,Pencil Pack,Stationery
+product,13,Notebook A5,Stationery
+product,14,USB-C Cable,Electronics
+product,15,Phone Charger 20 W,Electronics
+product,16,Rice 1 kg,Groceries
+product,17,Green Tea 25 Bags,Groceries
+product,18,Cooking Oil 1 L,Groceries
+product,19,Torch,Hardware
+product,20,Electrical Tape,Hardware
+product,21,Tissue Box,Household
+product,22,Thermometer,Health
+shop,1,1,Maple Corner Store,Amina Ali,0300-000-0101,General store
+shop,2,3,Greenway General Store,Hasan Khan,0300-000-0102,General store
+shop,3,4,Parkside Grocers,Hira Malik,0300-000-0103,Groceries
+shop,4,5,West Lane Bakery,Sana Iqbal,0300-000-0104,Bakery
+shop,5,10,Neighborhood Pharmacy,Omar Sheikh,0300-000-0105,Pharmacy
+shop,6,7,School Road Stationers,Ali Ahmed,0300-000-0106,Stationery
+shop,7,9,South Avenue Hardware,Imran Raza,0300-000-0107,Hardware
+shop,8,6,Community Mini Mart,Sara Javed,0300-000-0108,General store
+shop,9,11,East Gate Electronics,Nadia Hussain,0300-000-0109,Electronics
+shop,10,8,Garden Fresh Market,Zain Abbas,0300-000-0110,Groceries
+shop,11,13,Hill Road Hardware,Asad Khan,0300-000-0111,Hardware
+shop,12,14,Orchard Dairy,Noor Fatima,0300-000-0112,Dairy
+shop,13,2,Market Square Pharmacy,Kamran Ali,0300-000-0113,Pharmacy
+shop,14,7,Little Paper Shop,Ayesha Ahmad,0300-000-0114,Stationery
+shop,15,11,East Gate Grocers,Farah Tariq,0300-000-0115,Groceries
+shop,16,12,Canal Kiosk,Salman Iqbal,0300-000-0116,General store
+stock,1,1,0,34000,2026-12-07T11:20:00Z
+stock,2,1,16,29000,2026-12-07T11:20:00Z
+stock,3,1,8,17500,2026-12-07T11:20:00Z
+stock,5,1,2,31000,2026-12-07T11:20:00Z
+stock,6,1,7,49000,2026-12-07T11:20:00Z
+stock,11,1,14,13500,2026-12-07T11:20:00Z
+stock,21,1,0,21000,2026-12-07T11:20:00Z
+stock,1,2,4,36000,2026-12-07T11:35:00Z
+stock,5,2,11,32500,2026-12-07T11:35:00Z
+stock,9,2,25,11500,2026-12-07T11:35:00Z
+stock,13,2,7,22000,2026-12-07T11:35:00Z
+stock,14,2,3,75000,2026-12-07T11:35:00Z
+stock,2,3,9,30000,2026-12-07T11:50:00Z
+stock,7,3,12,22000,2026-12-07T11:50:00Z
+stock,16,3,22,36500,2026-12-07T11:50:00Z
+stock,17,3,10,38500,2026-12-07T11:50:00Z
+stock,18,3,7,54500,2026-12-07T11:50:00Z
+stock,3,4,24,16500,2026-12-07T11:55:00Z
+stock,8,4,9,22500,2026-12-07T11:55:00Z
+stock,4,5,6,155000,2026-12-07T11:30:00Z
+stock,10,5,24,16500,2026-12-07T11:30:00Z
+stock,22,5,5,98000,2026-12-07T11:30:00Z
+stock,12,6,15,15500,2026-12-07T12:00:00Z
+stock,13,6,9,19500,2026-12-07T12:00:00Z
+stock,19,7,5,110000,2026-12-07T11:45:00Z
+stock,20,7,14,12500,2026-12-07T11:45:00Z
+stock,6,7,10,43000,2026-12-07T11:45:00Z
+stock,1,8,8,39500,2026-12-07T12:00:00Z
+stock,2,8,-1,28500,
+stock,9,8,18,12000,2026-12-07T12:00:00Z
+stock,14,9,10,65000,2026-12-07T12:00:00Z
+stock,15,9,5,180000,2026-12-07T12:00:00Z
+stock,2,10,7,31000,2026-12-07T11:55:00Z
+stock,3,10,5,18500,2026-12-07T11:55:00Z
+stock,8,10,13,23000,2026-12-07T11:55:00Z
+stock,1,11,6,33000,2026-12-07T11:30:00Z
+stock,19,11,4,100000,2026-12-07T11:30:00Z
+stock,2,12,12,29500,2026-12-07T11:30:00Z
+stock,8,12,10,24500,2026-12-07T11:30:00Z
+stock,4,13,0,149000,2026-12-07T11:00:00Z
+stock,10,13,20,15000,2026-12-07T11:00:00Z
+stock,12,14,6,14000,2026-12-07T11:00:00Z
+stock,13,14,14,18000,2026-12-07T11:00:00Z
+stock,16,15,11,35000,2026-12-07T11:30:00Z
+stock,18,15,16,52000,2026-12-07T11:30:00Z
+stock,1,16,50,20000,2026-12-07T11:30:00Z
