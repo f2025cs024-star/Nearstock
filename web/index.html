@@ -69,17 +69,77 @@
         <span class="brand-mark" data-icon="MapPinned"></span>
         <span>NearStock<span class="brand-dot">.</span></span>
       </a>
-      <nav class="header-nav" id="header-nav" aria-label="Primary navigation"></nav>
+      <nav class="header-nav" id="header-nav" aria-label="Primary navigation">
+        <a class="nav-link active" href="#home" aria-current="page"><span>Home</span></a>
+        <a class="nav-link" href="#buyer"><span>Find Stock</span></a>
+        <a class="nav-link" href="#seller"><span>Seller Hub</span></a>
+      </nav>
       <div id="header-actions" class="header-actions"></div>
     </div>
   </header>
   <main id="app" tabindex="-1">
-    <div class="container">
-      <p role="status" class="loading">Loading your neighborhood…</p>
-      <noscript>
-        <h1>NearStock Lahore — Find Live Stock at Nearby Shops</h1>
-        <p>Check live shelf availability for groceries, fresh produce, dairy, personal care, household essentials, and first-aid items across 34 Lahore neighborhoods including Johar Town, Gulberg III, Model Town, DHA, Garden Town, Faisal Town, and Bahria Town.</p>
-      </noscript>
+    <!-- Pre-rendered semantic landing content for instant paint & Googlebot indexing (eliminates Soft 404) -->
+    <div class="container landing">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> Live in Lahore · 34 neighborhoods</p>
+          <h1>
+            <span class="line-mask"><span class="line-inner">Find it nearby.</span></span>
+            <span class="line-mask"><span class="line-inner">Shop local.</span></span>
+          </h1>
+          <p class="hero-lead">Check live shelf stock at shops within 500 m of your area, compare prices instantly, and follow accurate street-by-street directions across Lahore.</p>
+        </div>
+        <div class="map-shell hero-map">
+          <div class="map-viewport" role="region" aria-label="Interactive Lahore neighborhood stock map"></div>
+          <span class="map-note">Lahore · Live Map</span>
+        </div>
+      </section>
+
+      <section class="metrics-strip" aria-label="Network coverage">
+        <div class="metric-card">
+          <div class="metric-value">34<span>+</span></div>
+          <p class="metric-label">Lahore areas mapped on real roads</p>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">102</div>
+          <p class="metric-label">Registered neighborhood shops</p>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">214<span>+</span></div>
+          <p class="metric-label">Everyday products in live catalog</p>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">&lt; 500<span> m</span></div>
+          <p class="metric-label">Verified road reach in every area</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="ssr-cat-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="ssr-cat-heading">Daily essentials stocked across Lahore</h2>
+            <p>Browse groceries, fresh produce, dairy, personal care, household supplies, and first-aid items in Johar Town, Gulberg III, Model Town, Garden Town, Faisal Town, DHA, Bahria Town, and 27 more areas.</p>
+          </div>
+          <a class="text-button" href="#buyer">Open live map</a>
+        </div>
+        <div class="steps-grid">
+          <article class="step-card">
+            <span class="step-num">01 / SEARCH</span>
+            <h3>Find any daily essential fast</h3>
+            <p>Search everyday groceries, fresh vegetables, dairy, soap, batteries, and medicines using our C++ Trie index.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-num">02 / COMPARE</span>
+            <h3>Check live stock within 500 m</h3>
+            <p>View real shelf quantities, compare PKR prices, and see alternative nearby stores when an item is sold out.</p>
+          </article>
+          <article class="step-card">
+            <span class="step-num">03 / NAVIGATE</span>
+            <h3>Follow accurate street routes</h3>
+            <p>Engineered with a C++ AVL Tree, Dijkstra road graph, and live Google Maps street routing across Lahore.</p>
+          </article>
+        </div>
+      </section>
     </div>
   </main>
   <footer class="site-footer" id="site-footer">

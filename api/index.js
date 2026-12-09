@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 const EARTH_RADIUS = 6371000.0;
 const MAX_ID = 1000000;
@@ -498,10 +499,20 @@ class Market {
 }
 
 let cachedMarket = null;
+function resolveDataDir() {
+  const candidates = [
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'lahore'),
+    path.join(process.cwd(), 'data', 'lahore'),
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, 'nodes.csv'))) return dir;
+  }
+  return candidates[1];
+}
+
 function getMarket() {
   if (!cachedMarket) {
-    const dataDir = path.join(process.cwd(), 'data', 'lahore');
-    cachedMarket = new Market(dataDir);
+    cachedMarket = new Market(resolveDataDir());
   }
   return cachedMarket;
 }
