@@ -424,13 +424,15 @@ void Market::loadState(const std::filesystem::path& file) {
             if (!state_.products.emplace(id, product).second || !productNames_.emplace(key, id).second) {
                 throw std::runtime_error("Duplicate product");
             }
+            state_.productRegistry.append(product);
             indexProduct(product);
         } else if (type == "shop") {
             const int node = number(fields.at(2), 0, maxId);
             if (!nodes_.count(node)) throw std::runtime_error("Shop has an unknown location");
             Shop shop{id, node, fieldText(fields.at(3), "shop name"), fieldText(fields.at(4), "owner name"),
                       fieldText(fields.at(5), "phone number"), fieldText(fields.at(6), "category")};
-            if (!state_.shops.emplace(id, std::move(shop)).second) throw std::runtime_error("Duplicate shop");
+            if (!state_.shops.emplace(id, shop).second) throw std::runtime_error("Duplicate shop");
+            state_.shopRegistry.append(std::move(shop));
         } else if (type == "stock") {
             const int shop = number(fields.at(2), 1, maxId);
             const int quantity = number(fields.at(3), -1, maxQuantity);
@@ -453,15 +455,15 @@ void Market::commit(State updated) {
     std::ofstream out(temporary, std::ios::trunc);
     if (!out) throw std::runtime_error("Could not open the inventory snapshot for writing.");
     out << "type,id,field_1,field_2,field_3,field_4,field_5\n";
-    for (const auto& [id, product] : updated.products) {
-        out << "product," << id << ',' << csvField(product.name) << ',' << csvField(product.category);
+    updated.productRegistry.forEach([&](const Product& product) {
+        out << "product," << product.id << ',' << csvField(product.name) << ',' << csvField(product.category);
         if (!product.keywords.empty()) out << ',' << csvField(joinKeywords(product.keywords));
         out << '\n';
-    }
-    for (const auto& [id, shop] : updated.shops) {
-        out << "shop," << id << ',' << shop.node << ',' << csvField(shop.name) << ',' << csvField(shop.owner)
+    });
+    updated.shopRegistry.forEach([&](const Shop& shop) {
+        out << "shop," << shop.id << ',' << shop.node << ',' << csvField(shop.name) << ',' << csvField(shop.owner)
             << ',' << csvField(shop.phone) << ',' << csvField(shop.category) << '\n';
-    }
+    });
     for (const auto& [product, listings] : updated.byProduct) {
         for (const auto& [shop, listing] : listings) {
             out << "stock," << product << ',' << shop << ',' << listing.quantity.value_or(-1) << ','
@@ -667,6 +669,7 @@ Shop Market::saveShop(Shop shop) {
     if (shop.id > maxId) throw std::invalid_argument("The shop catalog is full.");
 
     State updated = state_;
+    updated.shopRegistry.upsert(shop);
     updated.shops[shop.id] = shop;
     commit(std::move(updated));
     return shop;
@@ -699,7 +702,10 @@ Listing Market::saveListing(int shop, int product, std::string name, std::string
     }
 
     State updated = state_;
-    if (created) updated.products.emplace(product, *created);
+    if (created) {
+        updated.productRegistry.append(*created);
+        updated.products.emplace(product, *created);
+    }
     Listing listing{product, shop, quantity, price, quantity ? nowUtc() : ""};
     updated.byProduct[product][shop] = listing;
     commit(std::move(updated));

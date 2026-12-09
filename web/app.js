@@ -306,7 +306,7 @@ function renderHome(version) {
       <div class="section-head">
         <div>
           <h2 id="steps-heading">How NearStock works</h2>
-          <p>Engineered with a C++ AVL Tree, Dijkstra road graph, and live Google Maps street routing.</p>
+          <p>Engineered with a C++ AVL Tree, Linked List registry, Trie search, Dijkstra road graph, and live Google Maps street routing.</p>
         </div>
       </div>
       <div class="steps-grid">

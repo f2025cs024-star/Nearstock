@@ -97,6 +97,88 @@ private:
     Branch root_;
 };
 
+template <typename T>
+class LinkedList {
+public:
+    struct ListNode {
+        T data;
+        std::unique_ptr<ListNode> next;
+    };
+
+    LinkedList() = default;
+    LinkedList(const LinkedList& other) {
+        for (const ListNode* cur = other.head_.get(); cur; cur = cur->next.get()) {
+            append(cur->data);
+        }
+    }
+    LinkedList& operator=(const LinkedList& other) {
+        if (this == &other) return *this;
+        clear();
+        for (const ListNode* cur = other.head_.get(); cur; cur = cur->next.get()) {
+            append(cur->data);
+        }
+        return *this;
+    }
+    LinkedList(LinkedList&&) noexcept = default;
+    LinkedList& operator=(LinkedList&&) noexcept = default;
+
+    void clear() {
+        head_.reset();
+        tail_ = nullptr;
+        size_ = 0;
+    }
+
+    bool empty() const { return size_ == 0; }
+    std::size_t size() const { return size_; }
+
+    void append(T value) {
+        auto node = std::make_unique<ListNode>(ListNode{std::move(value), nullptr});
+        ListNode* raw = node.get();
+        if (!head_) {
+            head_ = std::move(node);
+            tail_ = raw;
+        } else {
+            tail_->next = std::move(node);
+            tail_ = raw;
+        }
+        ++size_;
+    }
+
+    T* findById(int id) {
+        for (ListNode* cur = head_.get(); cur; cur = cur->next.get()) {
+            if (cur->data.id == id) return &cur->data;
+        }
+        return nullptr;
+    }
+
+    const T* findById(int id) const {
+        for (const ListNode* cur = head_.get(); cur; cur = cur->next.get()) {
+            if (cur->data.id == id) return &cur->data;
+        }
+        return nullptr;
+    }
+
+    void upsert(const T& value) {
+        if (T* existing = findById(value.id)) {
+            *existing = value;
+        } else {
+            append(value);
+        }
+    }
+
+    template <typename Fn>
+    void forEach(Fn&& fn) const {
+        for (const ListNode* cur = head_.get(); cur; cur = cur->next.get()) {
+            fn(cur->data);
+        }
+    }
+
+private:
+    std::unique_ptr<ListNode> head_;
+    ListNode* tail_ = nullptr;
+    std::size_t size_ = 0;
+};
+
 // Callers synchronize access to an instance when serving concurrent requests.
 class Market {
 public:
@@ -107,6 +189,8 @@ public:
     const std::vector<Road>& roads() const { return roads_; }
     const std::map<int, Product>& products() const { return state_.products; }
     const std::map<int, Shop>& shops() const { return state_.shops; }
+    const LinkedList<Product>& productRegistry() const { return state_.productRegistry; }
+    const LinkedList<Shop>& shopRegistry() const { return state_.shopRegistry; }
     std::vector<Product> suggest(const std::string& prefix, std::size_t limit = 8) const;
     std::vector<Listing> inventory(int shop) const;
 
@@ -119,6 +203,8 @@ public:
 
 private:
     struct State {
+        LinkedList<Product> productRegistry;
+        LinkedList<Shop> shopRegistry;
         std::map<int, Product> products;
         std::map<int, Shop> shops;
         std::unordered_map<int, std::unordered_map<int, Listing>> byProduct;

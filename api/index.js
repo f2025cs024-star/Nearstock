@@ -240,6 +240,48 @@ class Trie {
   }
 }
 
+// ---------- Singly Linked List Registry for Shop & Product Registration ----------
+
+class LinkedList {
+  constructor() {
+    this.head = null;
+    this.tail = null;
+    this.length = 0;
+  }
+
+  append(data) {
+    const node = {data, next: null};
+    if (!this.head) {
+      this.head = node;
+      this.tail = node;
+    } else {
+      this.tail.next = node;
+      this.tail = node;
+    }
+    this.length++;
+    return node;
+  }
+
+  findById(id) {
+    for (let cur = this.head; cur; cur = cur.next) {
+      if (cur.data.id === id) return cur;
+    }
+    return null;
+  }
+
+  upsert(data) {
+    const existing = this.findById(data.id);
+    if (existing) existing.data = data;
+    else this.append(data);
+  }
+
+  toArray() {
+    const out = [];
+    for (let cur = this.head; cur; cur = cur.next) out.push(cur.data);
+    return out;
+  }
+}
+
 // ---------- Market Engine (mirrors src/nearstock.cpp) ----------
 
 class Market {
@@ -248,6 +290,8 @@ class Market {
     this.nodes = new Map();
     this.roads = [];
     this.adjacency = new Map();
+    this.productRegistry = new LinkedList();
+    this.shopRegistry = new LinkedList();
     this.products = new Map();
     this.shops = new Map();
     this.byProduct = new Map();
@@ -296,18 +340,21 @@ class Market {
       if (type === 'product') {
         const keywords = f.length > 4 && f[4] ? parseKeywords(f[4]) : [];
         const product = {id, name: f[2], category: f[3], keywords};
+        this.productRegistry.append(product);
         this.products.set(id, product);
         this.productNames.set(normalized(product.name), id);
         this.indexProduct(product);
       } else if (type === 'shop') {
-        this.shops.set(id, {
+        const shop = {
           id,
           node: Number(f[2]),
           name: f[3],
           owner: f[4],
           phone: f[5],
           category: f[6],
-        });
+        };
+        this.shopRegistry.append(shop);
+        this.shops.set(id, shop);
       } else if (type === 'stock') {
         const shop = Number(f[2]);
         const qty = Number(f[3]);
@@ -575,6 +622,7 @@ function applyDeltaToMarket(market, delta) {
         category: String(prod.category),
         keywords: Array.isArray(prod.keywords) ? prod.keywords : [],
       };
+      market.productRegistry.append(clean);
       market.products.set(clean.id, clean);
       market.productNames.set(normalized(clean.name), clean.id);
       market.indexProduct(clean);
@@ -589,6 +637,7 @@ function applyDeltaToMarket(market, delta) {
       phone: String(shop.phone),
       category: String(shop.category),
     };
+    market.shopRegistry.upsert(clean);
     market.shops.set(clean.id, clean);
   }
   for (const key of Object.keys(delta.deleted || {})) {
@@ -713,8 +762,8 @@ export async function GET(request) {
         persistent: Boolean(getRedisConfig()),
         nodes: [...market.nodes.values()],
         roads: market.roads,
-        shops: [...market.shops.values()].map(({owner, ...rest}) => rest),
-        products: [...market.products.values()],
+        shops: market.shopRegistry.toArray().map(({owner, ...rest}) => rest),
+        products: market.productRegistry.toArray(),
       });
     }
 
@@ -783,6 +832,7 @@ export async function POST(request) {
       const category = cleanText(data.category, 'shop category');
       if (id === 0) id = market.shops.size ? Math.max(...market.shops.keys()) + 1 : 1;
       const shop = {id, node, name, owner, phone, category};
+      market.shopRegistry.upsert(shop);
       market.shops.set(id, shop);
       localDelta.shops[String(id)] = shop;
       await saveRemoteDelta(localDelta);
@@ -806,6 +856,7 @@ export async function POST(request) {
         } else {
           productId = market.products.size ? Math.max(...market.products.keys()) + 1 : 1;
           const product = {id: productId, name, category: cleanText(data.category, 'product category'), keywords: []};
+          market.productRegistry.append(product);
           market.products.set(productId, product);
           market.productNames.set(key, productId);
           market.indexProduct(product);
