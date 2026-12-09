@@ -566,6 +566,16 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
     map.on('click', event => options.onMapPick({lat: event.latlng.lat, lng: event.latlng.lng}));
   }
 
+  // Smooth two-finger horizontal trackpad panning (while keeping wheel zoom & click-drag)
+  mapEl.addEventListener('wheel', event => {
+    if (event.ctrlKey) return;
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY) && Math.abs(event.deltaX) > 1) {
+      event.preventDefault();
+      event.stopPropagation();
+      map.panBy([event.deltaX, event.deltaY], {animate: false});
+    }
+  }, {passive: false, capture: true});
+
   let tileErrors = 0;
   let usingBackupTiles = false;
   const streetLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -868,7 +878,12 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
     setFullscreen(enabled) {
       if (enabled) map.scrollWheelZoom.enable();
       else if (options.hero) map.scrollWheelZoom.disable();
-      setTimeout(() => map.invalidateSize(), 60);
+      map.dragging.enable();
+      map.touchZoom.enable();
+      const refresh = () => map.invalidateSize({animate: false, pan: false});
+      requestAnimationFrame(refresh);
+      setTimeout(refresh, 80);
+      setTimeout(refresh, 260);
     },
     disconnect() {
       resizeObserver.disconnect();

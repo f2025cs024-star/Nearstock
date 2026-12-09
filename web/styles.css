@@ -736,8 +736,15 @@ select{appearance:none;padding-right:28px;cursor:pointer}
 .map-shell.is-fullscreen,.buyer-workspace.is-fullscreen{
   position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
   margin:0!important;z-index:950!important;border-radius:0!important;border:0!important;
+  display:block!important;overflow:hidden!important;
 }
+.buyer-workspace.is-fullscreen .buyer-map-canvas{
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;
+}
+.buyer-workspace.is-fullscreen .buyer-dock,.buyer-workspace.is-fullscreen .dock-reopen{display:none!important}
+.is-fullscreen .leaflet-container{touch-action:none!important}
 body.map-fullscreen-open{overflow:hidden}
+body.map-fullscreen-open .mobile-tabbar{display:none!important}
 
 /* Custom Leaflet Pins & Animations */
 .ns-leaflet-icon{background:transparent;border:0;transition:none!important}
