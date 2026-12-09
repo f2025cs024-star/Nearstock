@@ -1,0 +1,6 @@
+# Highlight the core C++17 DSA implementation (src/) in GitHub's Languages bar
+# without changing any website or deployment behavior.
+third_party/** linguist-vendored
+web/*.js linguist-vendored
+web/*.css linguist-vendored
+api/** linguist-generated
