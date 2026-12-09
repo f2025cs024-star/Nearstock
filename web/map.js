@@ -544,17 +544,17 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
     zoom: 15,
     minZoom: 2,
     maxZoom: 19,
-    preferCanvas: true,
     worldCopyJump: true,
     zoomControl: false,
     scrollWheelZoom: !options.hero,
     attributionControl: false,
     dragging: true,
     touchZoom: true,
+    tap: false,
     bounceAtZoomLimits: false,
     inertia: true,
-    inertiaDeceleration: 1800,
-    inertiaMaxSpeed: 2400,
+    inertiaDeceleration: 2000,
+    inertiaMaxSpeed: 2200,
     easeLinearity: 0.2,
     wheelDebounceTime: 25,
     wheelPxPerZoomLevel: 90,
@@ -570,8 +570,8 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
   let usingBackupTiles = false;
   const streetLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    keepBuffer: 2,
-    updateWhenIdle: true,
+    keepBuffer: 3,
+    updateWhenIdle: false,
     updateWhenZooming: false,
   });
   streetLayer.on('tileerror', () => {
@@ -583,8 +583,8 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
   });
   const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19,
-    keepBuffer: 2,
-    updateWhenIdle: true,
+    keepBuffer: 3,
+    updateWhenIdle: false,
     updateWhenZooming: false,
   });
 
@@ -639,7 +639,6 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
     requestAnimationFrame(run);
   }
 
-  const routeRenderer = L.svg();
   const baseShopsLayer = L.layerGroup().addTo(map);
   const routeLayer = L.layerGroup().addTo(map);
   const focusLayer = L.layerGroup().addTo(map);
@@ -699,8 +698,8 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
           }
         }
         for (const pt of line) fitPoints.push(pt);
-        const casing = L.polyline(line, {renderer: routeRenderer, color: casingColor, weight: 9.5, opacity: 0.9, lineJoin: 'round', lineCap: 'round'}).addTo(routeLayer);
-        const stroke = L.polyline(line, {renderer: routeRenderer, color: routeColor, weight: 5.5, opacity: 0.97, lineJoin: 'round', lineCap: 'round'}).addTo(routeLayer);
+        const casing = L.polyline(line, {color: casingColor, weight: 9.5, opacity: 0.9, lineJoin: 'round', lineCap: 'round'}).addTo(routeLayer);
+        const stroke = L.polyline(line, {color: routeColor, weight: 5.5, opacity: 0.97, lineJoin: 'round', lineCap: 'round'}).addTo(routeLayer);
         if (routeKey !== lastAnimatedKey) {
           lastAnimatedKey = routeKey;
           requestAnimationFrame(() => {
