@@ -726,6 +726,82 @@ select{appearance:none;padding-right:28px;cursor:pointer}
 .result-actions .text-button{font-size:11.5px;padding:3px 0}
 .result-actions .text-button svg{width:13px;height:13px}
 .result-actions .card-links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.buy-pill-btn{
+  display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;border:0;
+  background:linear-gradient(135deg,#0f6b56,#0d4f40);color:#fff;
+  font-size:11.5px;font-weight:800;box-shadow:0 4px 12px rgba(15,107,86,0.22);
+  transition:transform .18s var(--ease-out),box-shadow .18s;
+}
+.buy-pill-btn:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(15,107,86,0.32)}
+.buy-pill-btn svg{width:13px;height:13px}
+[data-theme="dark"] .buy-pill-btn{background:linear-gradient(135deg,#10b981,#059669);color:#042016}
+
+/* Buyer Reserve / Pickup Modal & Receipt */
+.purchase-summary{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 14px;border-radius:14px;background:var(--bg-subtle);border:1px solid var(--line);
+}
+.purchase-summary strong{display:block;font-family:var(--display);font-size:15px}
+.purchase-summary small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.purchase-qty-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--paper);
+}
+.purchase-qty-row label{display:block;font-size:13px;font-weight:800}
+.purchase-unit{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.purchase-stepper .qty-btn{width:34px;height:34px;font-size:16px}
+.purchase-stepper .qty-val{min-width:34px;font-size:16px}
+.purchase-total-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 14px;border-radius:13px;background:var(--green-soft);color:var(--green);
+  font-size:13px;font-weight:700;
+}
+.purchase-total-bar strong{font-family:var(--display);font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+.purchase-note{display:flex;align-items:flex-start;gap:7px;font-size:12px;color:var(--muted);line-height:1.45}
+.purchase-note svg{width:15px;height:15px;color:var(--green);margin-top:2px}
+.pickup-pass-card{
+  text-align:center;padding:18px 16px;border-radius:16px;
+  background:linear-gradient(135deg,rgba(15,107,86,0.12),rgba(15,107,86,0.04));
+  border:1.5px dashed rgba(15,107,86,0.38);display:grid;justify-items:center;gap:8px;
+}
+.pickup-pass-label{font-size:10.5px;font-weight:800;letter-spacing:0.09em;color:var(--green)}
+.pickup-pass-code{
+  font-family:var(--display);font-size:32px;font-weight:800;letter-spacing:0.06em;
+  color:var(--ink);font-variant-numeric:tabular-nums;
+}
+.pickup-pass-details{display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:var(--bg-subtle);font-size:13px}
+.pickup-pass-details>div{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.pickup-pass-details span{color:var(--muted)}
+.pickup-pass-details .stock-ok{color:var(--green)}
+.pickup-pass-details .stock-zero{color:var(--terracotta)}
+
+/* Seller Hub Live Pickup Orders Queue */
+.orders-panel{
+  padding:18px 20px;border-radius:20px;
+  background:var(--glass);backdrop-filter:blur(18px);
+  border:1px solid var(--glass-border);box-shadow:var(--glass-highlight),var(--shadow-sm);
+  display:grid;gap:14px;
+}
+.orders-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.orders-panel-head h2{display:inline-flex;align-items:center;gap:8px;font-size:17px;letter-spacing:-0.02em}
+.orders-panel-head h2 svg{width:18px;height:18px;color:var(--green)}
+.orders-panel-head p{font-size:12.5px;color:var(--muted);margin-top:3px}
+.orders-list{display:grid;gap:10px}
+.order-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:12px 14px;border-radius:14px;background:var(--paper);border:1px solid var(--line);
+}
+.order-row.picked_up,.order-row.cancelled{opacity:.76}
+.order-code-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.order-code{
+  font-family:var(--display);font-size:14px;font-weight:800;letter-spacing:0.04em;
+  padding:4px 9px;border-radius:8px;background:var(--bg-subtle);color:var(--ink);
+}
+.order-meta{flex:1 1 200px;min-width:0}
+.order-meta strong{display:block;font-size:14px;font-family:var(--display)}
+.order-meta small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.order-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.order-cancel-btn{min-height:30px;padding:5px 10px;font-size:11.5px;border-radius:8px}
 .result-detail{
   margin-top:8px;color:var(--muted-soft);font-size:10.5px;
   display:flex;align-items:center;gap:5px;flex-wrap:wrap;

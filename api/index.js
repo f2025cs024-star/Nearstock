@@ -581,7 +581,7 @@ async function redisCommand(command) {
 }
 
 function emptyDelta() {
-  return {shops: {}, products: {}, listings: {}, deleted: {}};
+  return {shops: {}, products: {}, listings: {}, deleted: {}, orders: []};
 }
 
 async function loadRemoteDelta() {
@@ -595,6 +595,7 @@ async function loadRemoteDelta() {
       products: parsed.products && typeof parsed.products === 'object' ? parsed.products : {},
       listings: parsed.listings && typeof parsed.listings === 'object' ? parsed.listings : {},
       deleted: parsed.deleted && typeof parsed.deleted === 'object' ? parsed.deleted : {},
+      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
     };
   } catch (err) {
     console.error('Failed to read remote NearStock state:', err);
@@ -992,6 +993,13 @@ export async function GET(request) {
       return jsonResponse({shop, rows});
     }
 
+    if (route === 'orders') {
+      const shopId = parseIntParam(url.searchParams.get('shop'), 'shop', 1, MAX_ID);
+      if (!market.shops.has(shopId)) throw new Error('Choose a registered shop.');
+      const orders = (localDelta.orders || []).filter(o => Number(o.shop) === shopId).slice().reverse();
+      return jsonResponse({orders});
+    }
+
     return jsonResponse({error: 'Not found.'}, 404);
   } catch (error) {
     return jsonResponse({error: error.message || 'Invalid request.'}, 400);
@@ -1066,6 +1074,98 @@ export async function POST(request) {
       await saveRemoteDelta(localDelta);
       cachedDeltaRaw = JSON.stringify(localDelta);
       return jsonResponse(listing);
+    }
+
+    if (route === 'purchase') {
+      const shopId = parseIntParam(data.shop, 'shop', 1, MAX_ID);
+      const productId = parseIntParam(data.product, 'product', 1, MAX_ID);
+      const quantity = parseIntParam(data.quantity, 'quantity', 1, 500);
+      const shop = market.shops.get(shopId);
+      const product = market.products.get(productId);
+      if (!shop) throw new Error('Shop not found.');
+      if (!product) throw new Error('Product not found.');
+      const listing = market.byProduct.get(productId)?.get(shopId);
+      if (!listing) throw new Error('This product is not listed at this shop.');
+      if (listing.quantity === null || listing.quantity <= 0) {
+        throw new Error('This item is currently out of stock at this shop.');
+      }
+      if (quantity > listing.quantity) {
+        throw new Error(`Only ${listing.quantity} left in stock.`);
+      }
+
+      const remaining = listing.quantity - quantity;
+      const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+      const updatedListing = {
+        product: productId,
+        shop: shopId,
+        quantity: remaining,
+        price: listing.price,
+        updated: now,
+      };
+      market.byProduct.get(productId).set(shopId, updatedListing);
+      const key = `${shopId}:${productId}`;
+      delete localDelta.deleted[key];
+      localDelta.listings[key] = updatedListing;
+
+      const buyerName = String(data.buyerName ?? '').trim().replace(/\s+/g, ' ').slice(0, 60) || 'Walk-in Buyer';
+      const code = `NS-${Math.floor(1000 + Math.random() * 9000)}`;
+      const order = {
+        code,
+        shop: shopId,
+        product: productId,
+        shopName: shop.name,
+        productName: product.name,
+        quantity,
+        unitPrice: listing.price,
+        totalPrice: listing.price * quantity,
+        buyerName,
+        status: 'reserved',
+        createdAt: now,
+      };
+      if (!Array.isArray(localDelta.orders)) localDelta.orders = [];
+      localDelta.orders.push(order);
+      if (localDelta.orders.length > 250) localDelta.orders = localDelta.orders.slice(-250);
+
+      await saveRemoteDelta(localDelta);
+      cachedDeltaRaw = JSON.stringify(localDelta);
+      return jsonResponse({order, remainingQuantity: remaining});
+    }
+
+    if (route === 'order-status') {
+      const code = String(data.code ?? '').trim();
+      const status = String(data.status ?? '').trim();
+      if (!code || (status !== 'picked_up' && status !== 'cancelled')) {
+        throw new Error('Invalid order status update.');
+      }
+      if (!Array.isArray(localDelta.orders)) localDelta.orders = [];
+      const order = localDelta.orders.find(o => o.code === code);
+      if (!order) throw new Error('Pickup order not found.');
+      if (order.status !== 'reserved') throw new Error(`This order has already been ${order.status}.`);
+
+      let remaining = 0;
+      const listing = market.byProduct.get(order.product)?.get(order.shop);
+      if (status === 'cancelled' && listing) {
+        remaining = (listing.quantity ?? 0) + Number(order.quantity);
+        const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+        const restored = {
+          product: order.product,
+          shop: order.shop,
+          quantity: remaining,
+          price: listing.price,
+          updated: now,
+        };
+        market.byProduct.get(order.product).set(order.shop, restored);
+        const key = `${order.shop}:${order.product}`;
+        delete localDelta.deleted[key];
+        localDelta.listings[key] = restored;
+      } else if (listing) {
+        remaining = listing.quantity ?? 0;
+      }
+
+      order.status = status;
+      await saveRemoteDelta(localDelta);
+      cachedDeltaRaw = JSON.stringify(localDelta);
+      return jsonResponse({order, remainingQuantity: remaining});
     }
 
     return jsonResponse({error: 'Not found.'}, 404);

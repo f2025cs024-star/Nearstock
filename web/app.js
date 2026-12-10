@@ -40,6 +40,7 @@ const seller = {
   sortBy: 'name', // 'name' | 'low-stock' | 'price-desc'
   view: 'grid',   // 'grid' | 'table'
   data: null,
+  orders: [],
   revision: 0,
 };
 
@@ -659,6 +660,7 @@ function resultCard(match, label, chosen, startId, index, loadingRoad = false) {
   const tel = shop.phone.replace(/[^\d+]/g, '');
   const hasPhone = /[1-9]/.test(tel);
   const gmapsUrl = googleMapsDirectionsUrl(currentOriginFor(startId), locationNode(shop.node), shop.name);
+  const inStock = (listing.quantity || 0) > 0;
   return `<article class="result-card ${chosen ? 'selected' : ''}" data-shop-card="${shop.id}" data-node="${shop.node}" style="--i:${index}">
     <p class="result-label"><span>${label}</span><span>${money(listing.price)}</span></p>
     <div class="result-main">
@@ -675,6 +677,7 @@ function resultCard(match, label, chosen, startId, index, loadingRoad = false) {
     <div class="result-actions">
       ${stockBadge(listing)}
       <div class="card-links">
+        ${inStock ? `<button type="button" class="buy-pill-btn" data-buy-shop="${shop.id}">${icon('ShoppingBasket')} Buy / Reserve</button>` : ''}
         ${hasPhone ? `<a class="text-button" href="tel:${safe(tel)}">${icon('Phone')} Call</a>` : ''}
         ${gmapsUrl ? `<a class="text-button" href="${safe(gmapsUrl)}" target="_blank" rel="noopener noreferrer">${icon('ExternalLink')} Maps</a>` : ''}
         <button type="button" class="text-button" data-route="${shop.id}" aria-pressed="${chosen}">${icon('Route')} Route</button>
@@ -759,6 +762,13 @@ function showResults(result, start, selected = null, fetchLiveRoute = true, user
     card.addEventListener('pointerleave', () => activeMap?.highlightShop?.(null));
     card.addEventListener('click', event => {
       if (event.target.closest('a')) return;
+      const buyBtn = event.target.closest('[data-buy-shop]');
+      if (buyBtn) {
+        event.stopPropagation();
+        const picked = filtered.find(item => item.shop.id === shopId);
+        if (picked) openPurchaseModal(picked, result.product, start);
+        return;
+      }
       showResults(result, start, shopId, true, true);
       if (event.target.closest('[data-route]')) {
         document.querySelector('#directions').open = true;
@@ -1560,6 +1570,35 @@ function renderSeller(skipHeroAnim = false) {
       </div>
     </section>` : ''}
 
+    ${shop && (seller.orders || []).length ? `<section class="orders-panel" aria-label="Live pickup orders queue">
+      <div class="orders-panel-head">
+        <div>
+          <h2>${icon('ShoppingBasket')} Live Pickup Orders (FIFO Queue)</h2>
+          <p>Stock is automatically deducted when buyers reserve items. Confirm pickup or cancel to auto-restock.</p>
+        </div>
+        <span class="badge in">${(seller.orders || []).filter(o => o.status === 'reserved').length} pending pickup</span>
+      </div>
+      <div class="orders-list">
+        ${(seller.orders || []).slice(0, 8).map(order => `
+          <div class="order-row ${safe(order.status)}">
+            <div class="order-code-wrap">
+              <span class="order-code">${safe(order.code)}</span>
+              <span class="badge ${order.status === 'picked_up' ? 'in' : order.status === 'cancelled' ? 'out' : 'low'}">
+                ${order.status === 'picked_up' ? 'Picked up' : order.status === 'cancelled' ? 'Cancelled · Restocked' : 'Reserved · Hold 30m'}
+              </span>
+            </div>
+            <div class="order-meta">
+              <strong>${safe(order.productName)} × ${order.quantity}</strong>
+              <small>${safe(order.buyerName)} · ${money(order.totalPrice)} · ${safe(date(order.createdAt))}</small>
+            </div>
+            ${order.status === 'reserved' ? `<div class="order-actions">
+              <button type="button" class="restock-btn" data-order-code="${safe(order.code)}" data-order-status="picked_up">${icon('Check')} Mark picked up</button>
+              <button type="button" class="secondary order-cancel-btn" data-order-code="${safe(order.code)}" data-order-status="cancelled">Cancel &amp; restock</button>
+            </div>` : ''}
+          </div>`).join('')}
+      </div>
+    </section>` : ''}
+
     <section class="inventory-studio" aria-label="Inventory management">
       <div class="studio-toolbar">
         <div class="studio-toolbar-top">
@@ -1708,6 +1747,22 @@ function renderSeller(skipHeroAnim = false) {
     }
   }));
 
+  app.querySelectorAll('[data-order-code]').forEach(btn => btn.addEventListener('click', async () => {
+    const code = btn.dataset.orderCode;
+    const status = btn.dataset.orderStatus;
+    btn.disabled = true;
+    try {
+      const res = await write('order-status', {code, status});
+      await loadSeller(seller.shop, navigation, true);
+      notify(status === 'cancelled'
+        ? `Order ${code} cancelled — stock automatically restored (${res.remainingQuantity} in stock).`
+        : `Order ${code} marked as picked up.`);
+    } catch (error) {
+      notify(error.message);
+      btn.disabled = false;
+    }
+  }));
+
   renderInventory();
   if (!skipHeroAnim) animateSellerScroll(app);
 }
@@ -1715,10 +1770,16 @@ function renderSeller(skipHeroAnim = false) {
 async function loadSeller(id, version, silent = false) {
   const request = ++seller.revision;
   try {
-    const details = id ? await api(query('inventory', {shop: id})) : null;
+    const [details, ordersRes] = id
+      ? await Promise.all([
+          api(query('inventory', {shop: id})),
+          api(query('orders', {shop: id})).catch(() => ({orders: []})),
+        ])
+      : [null, {orders: []}];
     if (version !== navigation || request !== seller.revision) return;
     seller.shop = id;
     seller.data = details;
+    seller.orders = ordersRes?.orders || [];
     renderSeller(silent);
   } catch (error) {
     if (version !== navigation || request !== seller.revision) return;
@@ -1729,6 +1790,134 @@ async function loadSeller(id, version, silent = false) {
       notify(error.message);
     }
   }
+}
+
+function openPurchaseModal(match, product, startId) {
+  const {shop, listing} = match;
+  const maxQty = Math.max(1, Number(listing.quantity) || 1);
+  let qty = 1;
+  const gmapsUrl = googleMapsDirectionsUrl(currentOriginFor(startId), locationNode(shop.node), shop.name);
+  const distText = meters(matchDistance(match));
+
+  dialog.innerHTML = `<div class="dialog-head">
+      <h2 id="dialog-title">Buy / Reserve for Pickup</h2>
+      <button class="icon-button" type="button" data-dismiss aria-label="Close">${icon('X')}</button>
+    </div>
+    <form class="dialog-body" id="purchase-form">
+      <div class="purchase-summary">
+        <div>
+          <strong>${safe(product.name)}</strong>
+          <small>${safe(shop.name)} · ${safe(locationLabel(shop.node))} · ${distText}</small>
+        </div>
+        <span class="badge in">${maxQty} available</span>
+      </div>
+      <div class="purchase-qty-row">
+        <div>
+          <label for="buy-qty-val">Quantity to reserve</label>
+          <small class="purchase-unit">Unit price: ${money(listing.price)}</small>
+        </div>
+        <div class="qty-stepper purchase-stepper">
+          <button type="button" class="qty-btn" id="buy-dec" aria-label="Decrease quantity">−</button>
+          <span class="qty-val" id="buy-qty-val">1</span>
+          <button type="button" class="qty-btn" id="buy-inc" aria-label="Increase quantity">+</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="buyer-name">Your name (optional — shown to shopkeeper)</label>
+        <input id="buyer-name" name="buyerName" maxlength="60" placeholder="e.g. Ali, Sara, or leave blank for Walk-in Buyer">
+      </div>
+      <div class="purchase-total-bar">
+        <span>Pay at shop counter</span>
+        <strong id="buy-total">${money(listing.price)}</strong>
+      </div>
+      <p class="purchase-note">${icon('Check')} Stock deducts automatically across all devices the moment you confirm. Held for 30 minutes.</p>
+      <p class="inline-message" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="secondary" type="button" data-dismiss>Cancel</button>
+        <button class="primary" type="submit" id="buy-confirm-btn">${icon('ShoppingBasket')} Confirm &amp; deduct stock</button>
+      </div>
+    </form>`;
+
+  dialog.querySelectorAll('[data-dismiss]').forEach(btn => btn.addEventListener('click', () => dialog.close()));
+  if (!dialog.open) dialog.showModal();
+
+  const qtyEl = dialog.querySelector('#buy-qty-val');
+  const totalEl = dialog.querySelector('#buy-total');
+  const decBtn = dialog.querySelector('#buy-dec');
+  const incBtn = dialog.querySelector('#buy-inc');
+  const syncQty = () => {
+    qtyEl.textContent = String(qty);
+    totalEl.textContent = money(listing.price * qty);
+    decBtn.disabled = qty <= 1;
+    incBtn.disabled = qty >= maxQty;
+  };
+  syncQty();
+  decBtn.addEventListener('click', () => { if (qty > 1) { --qty; syncQty(); } });
+  incBtn.addEventListener('click', () => { if (qty < maxQty) { ++qty; syncQty(); } });
+
+  const form = dialog.querySelector('#purchase-form');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submitBtn = dialog.querySelector('#buy-confirm-btn');
+    const errEl = form.querySelector('.inline-message');
+    errEl.hidden = true;
+    submitBtn.disabled = true;
+    try {
+      const buyerName = dialog.querySelector('#buyer-name').value.trim();
+      const res = await write('purchase', {
+        shop: shop.id,
+        product: product.id,
+        quantity: qty,
+        buyerName,
+      });
+      const {order, remainingQuantity} = res;
+      // Save recent pickup pass locally for convenience
+      try {
+        const recent = JSON.parse(localStorage.getItem('nearstock-passes') || '[]');
+        localStorage.setItem('nearstock-passes', JSON.stringify([order, ...recent].slice(0, 10)));
+      } catch {}
+
+      // Show live Pickup Pass receipt inside modal
+      dialog.innerHTML = `<div class="dialog-head">
+          <h2 id="dialog-title">Pickup Pass Confirmed</h2>
+          <button class="icon-button" type="button" data-dismiss aria-label="Close">${icon('X')}</button>
+        </div>
+        <div class="dialog-body">
+          <div class="pickup-pass-card">
+            <span class="pickup-pass-label">SHOW THIS CODE AT COUNTER</span>
+            <div class="pickup-pass-code" id="pass-code-text">${safe(order.code)}</div>
+            <button type="button" class="mini-pill" id="copy-pass-code">${icon('Check')} Copy pickup code</button>
+          </div>
+          <div class="pickup-pass-details">
+            <div><span>Item</span><strong>${safe(order.productName)} × ${order.quantity}</strong></div>
+            <div><span>Shop</span><strong>${safe(order.shopName)}</strong></div>
+            <div><span>Total to pay</span><strong>${money(order.totalPrice)}</strong></div>
+            <div><span>Live shelf stock</span><strong class="${remainingQuantity > 0 ? 'stock-ok' : 'stock-zero'}">${remainingQuantity > 0 ? `${remainingQuantity} left in stock` : '0 left — now Out of stock'}</strong></div>
+          </div>
+          <div class="dialog-actions">
+            <button class="secondary" type="button" data-dismiss>Done</button>
+            ${gmapsUrl ? `<a class="primary" href="${safe(gmapsUrl)}" target="_blank" rel="noopener noreferrer">${icon('ExternalLink')} Navigate in Google Maps</a>` : ''}
+          </div>
+        </div>`;
+      dialog.querySelectorAll('[data-dismiss]').forEach(btn => btn.addEventListener('click', () => dialog.close()));
+      dialog.querySelector('#copy-pass-code')?.addEventListener('click', async e => {
+        try {
+          await navigator.clipboard.writeText(order.code);
+          e.currentTarget.textContent = 'Copied!';
+        } catch {}
+      });
+
+      // Immediately re-run live Buyer search so cards reflect the deducted stock (or reroute if 0!)
+      document.querySelector('#buyer-search')?.requestSubmit?.();
+      notify(remainingQuantity === 0
+        ? `Reserved ${order.code}! Last unit bought — shop automatically marked Out of stock.`
+        : `Reserved ${order.code}! Live stock updated (${remainingQuantity} left).`);
+    } catch (error) {
+      errEl.textContent = error.message;
+      errEl.hidden = false;
+      submitBtn.disabled = false;
+    }
+  });
 }
 
 /* ======================== MODALS ======================== */

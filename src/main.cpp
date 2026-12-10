@@ -44,6 +44,14 @@ json toJson(const Match& match) {
             {"distance", match.distance}, {"path", match.path}, {"steps", steps}};
 }
 
+json toJson(const PickupOrder& order) {
+    return {{"code", order.code}, {"shop", order.shop}, {"product", order.product},
+            {"shopName", order.shopName}, {"productName", order.productName},
+            {"quantity", order.quantity}, {"unitPrice", order.unitPrice},
+            {"totalPrice", order.totalPrice}, {"buyerName", order.buyerName},
+            {"status", order.status}, {"createdAt", order.createdAt}};
+}
+
 int readInt(const std::string& input, const char* field, int min, int max) {
     int result = 0;
     const auto [end, error] = std::from_chars(input.data(), input.data() + input.size(), result);
@@ -226,6 +234,31 @@ int main(int argc, char* argv[]) {
             market.removeListing(bodyInt(data.at("shop"), "shop", 1, 1000000),
                                  bodyInt(data.at("product"), "product", 1, 1000000));
             return json{{"removed", true}};
+        }));
+
+        server.Post("/api/purchase", handler([&](const auto& req) {
+            const auto data = body(req);
+            const auto res = market.purchaseProduct(
+                bodyInt(data.at("shop"), "shop", 1, 1000000),
+                bodyInt(data.at("product"), "product", 1, 1000000),
+                bodyInt(data.at("quantity"), "quantity", 1, 500),
+                data.value("buyerName", ""));
+            return json{{"order", toJson(res.order)}, {"remainingQuantity", res.remainingQuantity}};
+        }));
+
+        server.Get("/api/orders", handler([&](const auto& req) {
+            const int id = queryInt(req, "shop", "shop", 1, 1000000);
+            json list = json::array();
+            for (const auto& order : market.shopOrders(id)) list.push_back(toJson(order));
+            return json{{"orders", list}};
+        }));
+
+        server.Post("/api/order-status", handler([&](const auto& req) {
+            const auto data = body(req);
+            const auto res = market.updateOrderStatus(
+                data.at("code").template get<std::string>(),
+                data.at("status").template get<std::string>());
+            return json{{"order", toJson(res.order)}, {"remainingQuantity", res.remainingQuantity}};
         }));
 
         if (portable) {

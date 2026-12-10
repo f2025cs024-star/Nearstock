@@ -1,5 +1,6 @@
 #pragma once
 
+#include <deque>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -42,6 +43,25 @@ struct SearchResult {
     Product product;
     std::optional<Match> nearest;
     std::vector<Match> available;
+};
+
+struct PickupOrder {
+    std::string code;
+    int shop = 0;
+    int product = 0;
+    std::string shopName;
+    std::string productName;
+    int quantity = 0;
+    int unitPrice = 0;
+    int totalPrice = 0;
+    std::string buyerName;
+    std::string status; // "reserved" | "picked_up" | "cancelled"
+    std::string createdAt;
+};
+
+struct PurchaseResult {
+    PickupOrder order;
+    int remainingQuantity = 0;
 };
 
 struct NearestNode {
@@ -200,6 +220,9 @@ public:
     Listing saveListing(int shop, int product, std::string name, std::string category,
                         std::optional<int> quantity, int price);
     void removeListing(int shop, int product);
+    PurchaseResult purchaseProduct(int shop, int product, int quantity, std::string buyerName);
+    std::vector<PickupOrder> shopOrders(int shop) const;
+    PurchaseResult updateOrderStatus(const std::string& code, const std::string& status);
 
 private:
     struct State {
@@ -225,6 +248,8 @@ private:
     AVLTree spatialIndex_;
     std::unordered_map<std::string, int> productNames_;
     std::unordered_map<std::string, std::vector<int>> aliasNames_;
+    std::deque<PickupOrder> orderQueue_;
+    int orderSequence_ = 1000;
 };
 
 std::string normalized(const std::string& value);

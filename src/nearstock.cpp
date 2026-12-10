@@ -726,4 +726,96 @@ void Market::removeListing(int shop, int product) {
     commit(std::move(updated));
 }
 
+PurchaseResult Market::purchaseProduct(int shop, int product, int quantity, std::string buyerName) {
+    if (!state_.shops.count(shop)) throw std::invalid_argument("Shop not found.");
+    if (!state_.products.count(product)) throw std::invalid_argument("Product not found.");
+    if (quantity < 1 || quantity > 500) throw std::invalid_argument("Enter a quantity between 1 and 500.");
+    if (!state_.byProduct.count(product) || !state_.byProduct.at(product).count(shop)) {
+        throw std::invalid_argument("This product is not listed at this shop.");
+    }
+
+    const auto& current = state_.byProduct.at(product).at(shop);
+    if (!current.quantity.has_value() || *current.quantity <= 0) {
+        throw std::invalid_argument("This item is currently out of stock at this shop.");
+    }
+    if (quantity > *current.quantity) {
+        throw std::invalid_argument("Only " + std::to_string(*current.quantity) + " left in stock.");
+    }
+
+    State updated = state_;
+    Listing& target = updated.byProduct.at(product).at(shop);
+    const int remaining = *target.quantity - quantity;
+    target.quantity = remaining;
+    target.updated = nowUtc();
+    commit(std::move(updated));
+
+    std::string cleanBuyer;
+    for (unsigned char ch : buyerName) {
+        if (std::isspace(ch)) {
+            if (!cleanBuyer.empty() && cleanBuyer.back() != ' ') cleanBuyer.push_back(' ');
+        } else if (ch >= 32) {
+            cleanBuyer.push_back(static_cast<char>(ch));
+        }
+    }
+    if (!cleanBuyer.empty() && cleanBuyer.back() == ' ') cleanBuyer.pop_back();
+    if (cleanBuyer.empty()) cleanBuyer = "Walk-in Buyer";
+    if (cleanBuyer.size() > 60) cleanBuyer.resize(60);
+
+    ++orderSequence_;
+    const int codeNum = 1000 + ((orderSequence_ * 7919 + shop * 31 + product * 17) % 9000);
+    PickupOrder order{
+        "NS-" + std::to_string(codeNum),
+        shop,
+        product,
+        state_.shops.at(shop).name,
+        state_.products.at(product).name,
+        quantity,
+        target.price,
+        target.price * quantity,
+        std::move(cleanBuyer),
+        "reserved",
+        target.updated,
+    };
+    orderQueue_.push_back(order);
+    if (orderQueue_.size() > 250) orderQueue_.pop_front();
+    return PurchaseResult{std::move(order), remaining};
+}
+
+std::vector<PickupOrder> Market::shopOrders(int shop) const {
+    if (!state_.shops.count(shop)) throw std::invalid_argument("Shop not found.");
+    std::vector<PickupOrder> result;
+    for (auto it = orderQueue_.rbegin(); it != orderQueue_.rend(); ++it) {
+        if (it->shop == shop) result.push_back(*it);
+    }
+    return result;
+}
+
+PurchaseResult Market::updateOrderStatus(const std::string& code, const std::string& status) {
+    if (status != "picked_up" && status != "cancelled") {
+        throw std::invalid_argument("Invalid order status.");
+    }
+    for (auto& order : orderQueue_) {
+        if (order.code != code) continue;
+        if (order.status != "reserved") {
+            throw std::invalid_argument("This order has already been " + order.status + ".");
+        }
+        int remaining = 0;
+        if (status == "cancelled" && state_.byProduct.count(order.product) &&
+            state_.byProduct.at(order.product).count(order.shop)) {
+            State updated = state_;
+            Listing& target = updated.byProduct.at(order.product).at(order.shop);
+            remaining = target.quantity.value_or(0) + order.quantity;
+            target.quantity = remaining;
+            target.updated = nowUtc();
+            commit(std::move(updated));
+        } else if (state_.byProduct.count(order.product) &&
+                   state_.byProduct.at(order.product).count(order.shop)) {
+            remaining = state_.byProduct.at(order.product).at(order.shop).quantity.value_or(0);
+        }
+        order.status = status;
+        return PurchaseResult{order, remaining};
+    }
+    throw std::invalid_argument("Pickup order not found.");
+}
+
 } // namespace nearstock
