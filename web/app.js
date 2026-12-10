@@ -2068,9 +2068,6 @@ function autoDetectCurrentLocation() {
 }
 
 function maybeShowRoleGate() {
-  try {
-    if (sessionStorage.getItem('nearstock-role-chosen')) return;
-  } catch {}
   const hash = location.hash.slice(1);
   if (hash === 'buyer' || hash === 'seller') return;
   if (document.querySelector('#role-gate')) return;
