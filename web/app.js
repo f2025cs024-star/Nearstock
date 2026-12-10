@@ -1996,8 +1996,8 @@ function showPickupPassModal(initialOrder, remainingQuantity, gmapsUrl) {
 function normalizePickupCode(raw) {
   const clean = String(raw ?? '').trim().toUpperCase().replace(/\s+/g, '');
   if (!clean) return '';
-  if (/^\d{4}$/.test(clean)) return `NS-${clean}`;
-  if (/^NS\d{4}$/.test(clean)) return `NS-${clean.slice(2)}`;
+  if (/^\d{4,}$/.test(clean)) return `NS-${clean}`;
+  if (/^NS\d{4,}$/.test(clean)) return `NS-${clean.slice(2)}`;
   return clean;
 }
 

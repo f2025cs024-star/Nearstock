@@ -550,6 +550,7 @@ class Market {
 }
 
 const REDIS_KEY = 'nearstock:delta:v1';
+const REDIS_ORDER_SEQ_KEY = 'nearstock:order_seq:v1';
 
 function getRedisConfig() {
   const directUrl = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '').trim();
@@ -584,7 +585,7 @@ async function redisCommand(command) {
 }
 
 function emptyDelta() {
-  return {shops: {}, products: {}, listings: {}, deleted: {}, orders: []};
+  return {shops: {}, products: {}, listings: {}, deleted: {}, orders: [], nextOrderSeq: 1000, usedOrderCodes: []};
 }
 
 async function loadRemoteDelta() {
@@ -599,6 +600,8 @@ async function loadRemoteDelta() {
       listings: parsed.listings && typeof parsed.listings === 'object' ? parsed.listings : {},
       deleted: parsed.deleted && typeof parsed.deleted === 'object' ? parsed.deleted : {},
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+      nextOrderSeq: Number.isFinite(Number(parsed.nextOrderSeq)) ? Number(parsed.nextOrderSeq) : 1000,
+      usedOrderCodes: Array.isArray(parsed.usedOrderCodes) ? parsed.usedOrderCodes : [],
     };
   } catch (err) {
     console.error('Failed to read remote NearStock state:', err);
@@ -1181,7 +1184,25 @@ export async function POST(request) {
       localDelta.listings[key] = updatedListing;
 
       const buyerName = String(data.buyerName ?? '').trim().replace(/\s+/g, ' ').slice(0, 60) || 'Walk-in Buyer';
-      const code = `NS-${Math.floor(1000 + Math.random() * 9000)}`;
+      if (!Array.isArray(localDelta.orders)) localDelta.orders = [];
+      if (!Array.isArray(localDelta.usedOrderCodes)) localDelta.usedOrderCodes = [];
+      const usedSet = new Set([
+        ...localDelta.usedOrderCodes,
+        ...localDelta.orders.map(o => String(o.code)),
+      ]);
+      let seq = Math.max(1000, Number(localDelta.nextOrderSeq) || 1000);
+      let code = '';
+      do {
+        if (getRedisConfig()) {
+          const atomicSeq = Number(await redisCommand(['INCR', REDIS_ORDER_SEQ_KEY]));
+          seq = Math.max(seq + 1, 1000 + atomicSeq);
+        } else {
+          seq += 1;
+        }
+        code = `NS-${seq}`;
+      } while (usedSet.has(code));
+      localDelta.nextOrderSeq = seq;
+      localDelta.usedOrderCodes.push(code);
       const order = {
         code,
         shop: shopId,

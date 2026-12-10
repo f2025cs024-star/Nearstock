@@ -801,10 +801,14 @@ PurchaseResult Market::purchaseProduct(int shop, int product, int quantity, std:
     if (cleanBuyer.empty()) cleanBuyer = "Walk-in Buyer";
     if (cleanBuyer.size() > 60) cleanBuyer.resize(60);
 
-    ++orderSequence_;
-    const int codeNum = 1000 + ((orderSequence_ * 7919 + shop * 31 + product * 17) % 9000);
+    std::string orderCode;
+    do {
+        ++orderSequence_;
+        orderCode = "NS-" + std::to_string(orderSequence_);
+    } while (!issuedOrderCodes_.insert(orderCode).second);
+
     PickupOrder order{
-        "NS-" + std::to_string(codeNum),
+        std::move(orderCode),
         shop,
         product,
         state_.shops.at(shop).name,

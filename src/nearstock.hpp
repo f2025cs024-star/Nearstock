@@ -255,7 +255,8 @@ private:
     std::unordered_map<std::string, int> productNames_;
     std::unordered_map<std::string, std::vector<int>> aliasNames_;
     std::deque<PickupOrder> orderQueue_;
-    int orderSequence_ = 1000;
+    std::unordered_set<std::string> issuedOrderCodes_;
+    long long orderSequence_ = 1000;
 };
 
 std::string normalized(const std::string& value);
