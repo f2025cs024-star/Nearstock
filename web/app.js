@@ -78,20 +78,20 @@ const homeDepartments = [
 ];
 
 const categoryShortcuts = [
-  {dept: 'food', category: 'Fresh produce', sample: 'Onion', glyph: 'ShoppingBasket', items: ['Onion', 'Potato', 'Tomato']},
-  {dept: 'food', category: 'Dairy & eggs', sample: 'Milk', glyph: 'Milk', items: ['Milk', 'Bread', 'Eggs']},
-  {dept: 'food', category: 'Groceries', sample: 'Rice', glyph: 'Package', items: ['Rice', 'Flour', 'Cooking Oil']},
-  {dept: 'food', category: 'Meat & poultry', sample: 'Chicken', glyph: 'ShoppingBasket', items: ['Chicken', 'Beef', 'Mutton']},
-  {dept: 'home', category: 'Home cleaning', sample: 'Laundry Detergent', glyph: 'SlidersHorizontal', items: ['Laundry Detergent', 'Dishwashing Liquid', 'Broom']},
-  {dept: 'home', category: 'Household', sample: 'AA Batteries', glyph: 'BatteryMedium', items: ['AA Batteries', 'LED Bulb', 'Tissue Box']},
-  {dept: 'home', category: 'Kitchen', sample: 'Aluminum Foil', glyph: 'Package', items: ['Aluminum Foil', 'Food Containers', 'Water Bottle']},
-  {dept: 'care', category: 'Personal care', sample: 'Soap', glyph: 'Sparkles', items: ['Soap', 'Shampoo', 'Toothpaste']},
-  {dept: 'care', category: 'First aid', sample: 'First Aid Kit', glyph: 'BriefcaseMedical', items: ['First Aid Kit', 'Paracetamol', 'Bandages']},
-  {dept: 'care', category: 'Baby care', sample: 'Baby Diapers', glyph: 'Sparkles', items: ['Baby Diapers', 'Baby Wipes', 'Baby Soap']},
-  {dept: 'utility', category: 'Electronics', sample: 'USB-C Cable', glyph: 'Compass', items: ['USB-C Cable', 'Phone Charger', 'Power Bank']},
-  {dept: 'utility', category: 'Hardware', sample: 'Electrical Tape', glyph: 'Compass', items: ['Electrical Tape', 'Super Glue', 'Padlock']},
-  {dept: 'utility', category: 'Stationery', sample: 'Notebook', glyph: 'Pencil', items: ['Notebook', 'Ballpoint Pen', 'A4 Paper']},
-  {dept: 'utility', category: 'Pet supplies', sample: 'Cat Food', glyph: 'Tag', items: ['Cat Food', 'Dog Food', 'Bird Seed']},
+  {dept: 'food', category: 'Fresh produce', sample: 'Onion', glyph: 'ShoppingBasket', image: '/images/departments/fresh-produce.webp', items: ['Onion', 'Potato', 'Tomato']},
+  {dept: 'food', category: 'Dairy & eggs', sample: 'Milk', glyph: 'Milk', image: '/images/departments/dairy-eggs.webp', items: ['Milk', 'Bread', 'Eggs']},
+  {dept: 'food', category: 'Groceries', sample: 'Rice', glyph: 'Package', image: '/images/departments/groceries.webp', items: ['Rice', 'Flour', 'Cooking Oil']},
+  {dept: 'food', category: 'Meat & poultry', sample: 'Chicken', glyph: 'ShoppingBasket', image: '/images/departments/meat-poultry.webp', items: ['Chicken', 'Beef', 'Mutton']},
+  {dept: 'home', category: 'Home cleaning', sample: 'Laundry Detergent', glyph: 'SlidersHorizontal', image: '/images/departments/home-cleaning.webp', items: ['Laundry Detergent', 'Dishwashing Liquid', 'Broom']},
+  {dept: 'home', category: 'Household', sample: 'AA Batteries', glyph: 'BatteryMedium', image: '/images/departments/household.webp', items: ['AA Batteries', 'LED Bulb', 'Tissue Box']},
+  {dept: 'home', category: 'Kitchen', sample: 'Aluminum Foil', glyph: 'Package', image: '/images/departments/kitchen.webp', items: ['Aluminum Foil', 'Food Containers', 'Water Bottle']},
+  {dept: 'care', category: 'Personal care', sample: 'Soap', glyph: 'Sparkles', image: '/images/departments/personal-care.webp', items: ['Soap', 'Shampoo', 'Toothpaste']},
+  {dept: 'care', category: 'First aid', sample: 'First Aid Kit', glyph: 'BriefcaseMedical', image: '/images/departments/first-aid.webp', items: ['First Aid Kit', 'Paracetamol', 'Bandages']},
+  {dept: 'care', category: 'Baby care', sample: 'Baby Diapers', glyph: 'Sparkles', image: '/images/departments/baby-care.webp', items: ['Baby Diapers', 'Baby Wipes', 'Baby Soap']},
+  {dept: 'utility', category: 'Electronics', sample: 'USB-C Cable', glyph: 'Compass', image: '/images/departments/electronics.webp', items: ['USB-C Cable', 'Phone Charger', 'Power Bank']},
+  {dept: 'utility', category: 'Hardware', sample: 'Electrical Tape', glyph: 'Compass', image: '/images/departments/hardware.webp', items: ['Electrical Tape', 'Super Glue', 'Padlock']},
+  {dept: 'utility', category: 'Stationery', sample: 'Notebook', glyph: 'Pencil', image: '/images/departments/stationery.webp', items: ['Notebook', 'Ballpoint Pen', 'A4 Paper']},
+  {dept: 'utility', category: 'Pet supplies', sample: 'Cat Food', glyph: 'Tag', image: '/images/departments/pet-supplies.webp', items: ['Cat Food', 'Dog Food', 'Bird Seed']},
 ];
 
 const featuredAreas = [
@@ -253,20 +253,28 @@ function renderHome(version) {
 
   const renderCategoryCards = dept => {
     const list = dept === 'all' ? categoryShortcuts : categoryShortcuts.filter(c => c.dept === dept);
-    return list.map(cat => `
+    return list.map(cat => {
+      const count = countsByCategory.get(cat.category) || 0;
+      return `
       <article class="category-card">
-        <div class="cat-card-head" data-home-pick="${safe(cat.sample)}" role="button" tabindex="0">
-          ${tile(cat.glyph)}
-          <div>
-            <strong>${safe(cat.category)}</strong>
-            <small>${countsByCategory.get(cat.category) || 0} products in catalog</small>
+        <div class="cat-media" data-home-pick="${safe(cat.sample)}" role="button" tabindex="0" aria-label="Browse ${safe(cat.category)}">
+          <img src="${safe(cat.image)}" alt="${safe(cat.category)} essentials" loading="lazy" decoding="async" width="640" height="360">
+          <span class="cat-media-badge">${icon(cat.glyph)} ${count} products</span>
+        </div>
+        <div class="cat-body">
+          <div class="cat-card-head" data-home-pick="${safe(cat.sample)}" role="button" tabindex="0">
+            <div>
+              <strong>${safe(cat.category)}</strong>
+              <small>${count} products in catalog</small>
+            </div>
+            <span class="cat-arrow">${icon('ArrowRight')}</span>
           </div>
-          <span class="cat-arrow">${icon('ArrowRight')}</span>
+          <div class="cat-items">
+            ${cat.items.map(item => `<button type="button" class="cat-item-pill" data-home-pick="${safe(item)}">${safe(item)}</button>`).join('')}
+          </div>
         </div>
-        <div class="cat-items">
-          ${cat.items.map(item => `<button type="button" class="cat-item-pill" data-home-pick="${safe(item)}">${safe(item)}</button>`).join('')}
-        </div>
-      </article>`).join('');
+      </article>`;
+    }).join('');
   };
 
   app.innerHTML = `<div class="container landing">

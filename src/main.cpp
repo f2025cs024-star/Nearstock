@@ -120,6 +120,7 @@ int main(int argc, char* argv[]) {
         server.set_payload_max_length(16 * 1024);
         server.set_default_headers({{"X-Content-Type-Options", "nosniff"}});
         server.set_file_extension_and_mimetype_mapping("woff2", "font/woff2");
+        server.set_file_extension_and_mimetype_mapping("webp", "image/webp");
         server.set_file_extension_and_mimetype_mapping("zip", "application/zip");
         if (!server.set_mount_point("/", "web")) throw std::runtime_error("Run NearStock from its project folder.");
 

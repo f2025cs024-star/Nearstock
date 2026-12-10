@@ -426,26 +426,51 @@ svg:not(.leaflet-zoom-animated){width:18px;height:18px;display:block;flex:none}
 .dept-tab.active .dept-tab-count{background:rgba(255,255,255,0.2);color:inherit}
 
 .categories-grid{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;
 }
 .category-card{
-  display:flex;flex-direction:column;gap:12px;padding:16px 18px;border-radius:18px;
+  display:flex;flex-direction:column;padding:0;border-radius:18px;overflow:hidden;
   background:var(--glass);backdrop-filter:blur(16px);
   border:1px solid var(--glass-stroke);box-shadow:var(--glass-highlight),var(--shadow-sm);
   text-align:left;
-  transition:transform .22s var(--ease-out),border-color .22s,box-shadow .22s,background .22s;
+  transition:transform .24s var(--ease-out),border-color .24s,box-shadow .24s,background .24s;
 }
 .category-card:hover{
-  transform:translateY(-2px);border-color:rgba(15,107,86,0.35);
+  transform:translateY(-3px);border-color:rgba(15,107,86,0.38);
   background:var(--glass-strong);box-shadow:var(--shadow-md);
 }
+.cat-media{
+  position:relative;width:100%;height:142px;overflow:hidden;cursor:pointer;
+  background:var(--bg-subtle);border-bottom:1px solid var(--line);
+}
+.cat-media img{
+  display:block;width:100%;height:100%;object-fit:cover;object-position:center;
+  transition:transform .55s var(--ease-out),filter .3s ease;
+}
+.category-card:hover .cat-media img{transform:scale(1.06)}
+[data-theme="dark"] .cat-media img{filter:brightness(0.88) contrast(1.05)}
+.cat-media::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,transparent 48%,rgba(13,43,34,0.22) 100%);
+}
+[data-theme="dark"] .cat-media::after{
+  background:linear-gradient(180deg,rgba(11,18,16,0.08) 0%,rgba(11,18,16,0.48) 100%);
+}
+.cat-media-badge{
+  position:absolute;left:10px;bottom:10px;z-index:2;
+  display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;
+  background:var(--glass-strong);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--glass-border);box-shadow:var(--shadow-sm);
+  color:var(--ink);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;
+}
+.cat-media-badge svg{width:12px;height:12px;color:var(--green)}
+.cat-body{display:flex;flex-direction:column;gap:11px;padding:14px 16px 15px;flex:1}
 .cat-card-head{display:flex;align-items:center;gap:12px;cursor:pointer}
-.category-card .icon-tile{width:40px;height:40px;border-radius:12px}
-.category-card strong{display:block;font-size:15px;font-family:var(--display);font-weight:800;letter-spacing:-0.015em}
+.category-card strong{display:block;font-size:15.5px;font-family:var(--display);font-weight:800;letter-spacing:-0.015em}
 .category-card small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
 .category-card .cat-arrow{margin-left:auto;color:var(--muted-soft);transition:transform .22s var(--ease-out),color .22s}
 .category-card:hover .cat-arrow{transform:translateX(3px);color:var(--green)}
-.cat-items{display:flex;flex-wrap:wrap;gap:6px;padding-top:10px;border-top:1px solid var(--line)}
+.cat-items{display:flex;flex-wrap:wrap;gap:6px;padding-top:10px;margin-top:auto;border-top:1px solid var(--line)}
 .cat-item-pill{
   padding:5px 10px;border-radius:999px;border:1px solid var(--line);
   background:var(--paper);color:var(--ink);font-size:11.5px;font-weight:700;
@@ -1348,7 +1373,9 @@ dialog::backdrop{background:rgba(10,22,17,0.45);backdrop-filter:blur(5px)}
 
   /* Clean 2-col compact grids on phone for metrics, areas, KPIs */
   .metrics-strip,.areas-grid,.seller-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .roles-grid,.categories-grid,.breakdown-grid,.inv-grid,.store-dir-grid,.suggested-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+  .roles-grid,.categories-grid,.breakdown-grid,.inv-grid,.store-dir-grid,.suggested-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .cat-media{height:150px}
+  .cat-body{padding:12px 14px 13px;gap:9px}
   .metric-card{padding:13px 14px;border-radius:15px}
   .metric-value{font-size:22px}
   .metric-label{font-size:11px}
@@ -1434,7 +1461,7 @@ dialog::backdrop{background:rgba(10,22,17,0.45);backdrop-filter:blur(5px)}
 }
 
 @media(hover:none){
-  .metric-card:hover,.category-card:hover,.area-card:hover,.role-card:hover,
+  .metric-card:hover,.category-card:hover,.category-card:hover .cat-media img,.area-card:hover,.role-card:hover,
   .result-card:hover,.inv-card:hover,.chip:hover,.dept-tab:hover,.cat-item-pill:hover{
     transform:none;
   }
