@@ -432,8 +432,13 @@ void Market::loadState(const std::filesystem::path& file) {
         } else if (type == "shop") {
             const int node = number(fields.at(2), 0, maxId);
             if (!nodes_.count(node)) throw std::runtime_error("Shop has an unknown location");
+            int acceptMins = 10;
+            if (fields.size() > 7 && !fields[7].empty()) {
+                const int parsed = number(fields[7], 2, 10);
+                if (parsed % 2 == 0) acceptMins = parsed;
+            }
             Shop shop{id, node, fieldText(fields.at(3), "shop name"), fieldText(fields.at(4), "owner name"),
-                      fieldText(fields.at(5), "phone number"), fieldText(fields.at(6), "category")};
+                      fieldText(fields.at(5), "phone number"), fieldText(fields.at(6), "category"), acceptMins};
             if (!state_.shops.emplace(id, shop).second) throw std::runtime_error("Duplicate shop");
             state_.shopRegistry.append(std::move(shop));
         } else if (type == "stock") {
@@ -465,7 +470,7 @@ void Market::commit(State updated) {
     });
     updated.shopRegistry.forEach([&](const Shop& shop) {
         out << "shop," << shop.id << ',' << shop.node << ',' << csvField(shop.name) << ',' << csvField(shop.owner)
-            << ',' << csvField(shop.phone) << ',' << csvField(shop.category) << '\n';
+            << ',' << csvField(shop.phone) << ',' << csvField(shop.category) << ',' << shop.acceptMinutes << '\n';
     });
     for (const auto& [product, listings] : updated.byProduct) {
         for (const auto& [shop, listing] : listings) {
@@ -667,6 +672,9 @@ Shop Market::saveShop(Shop shop) {
     if (!nodes_.count(shop.node) || !nodes_.at(shop.node).selectable) {
         throw std::invalid_argument("Choose a location on the neighborhood map.");
     }
+    if (shop.acceptMinutes < 2 || shop.acceptMinutes > 10 || (shop.acceptMinutes % 2) != 0) {
+        throw std::invalid_argument("Choose an even acceptance timer between 2 and 10 minutes.");
+    }
     if (shop.id != 0 && !state_.shops.count(shop.id)) throw std::invalid_argument("Shop not found.");
     if (shop.id == 0) shop.id = state_.shops.empty() ? 1 : state_.shops.rbegin()->first + 1;
     if (shop.id > maxId) throw std::invalid_argument("The shop catalog is full.");
@@ -750,12 +758,13 @@ int Market::expireStaleOrders() {
     return expiredCount;
 }
 
-PurchaseResult Market::purchaseProduct(int shop, int product, int quantity, std::string buyerName, int holdMinutes) {
+PurchaseResult Market::purchaseProduct(int shop, int product, int quantity, std::string buyerName) {
     expireStaleOrders();
     if (!state_.shops.count(shop)) throw std::invalid_argument("Shop not found.");
     if (!state_.products.count(product)) throw std::invalid_argument("Product not found.");
     if (quantity < 1 || quantity > 500) throw std::invalid_argument("Enter a quantity between 1 and 500.");
-    if (holdMinutes < 1 || holdMinutes > 120) holdMinutes = 10;
+    int holdMinutes = state_.shops.at(shop).acceptMinutes;
+    if (holdMinutes < 2 || holdMinutes > 10 || (holdMinutes % 2) != 0) holdMinutes = 10;
     if (!state_.byProduct.count(product) || !state_.byProduct.at(product).count(shop)) {
         throw std::invalid_argument("This product is not listed at this shop.");
     }

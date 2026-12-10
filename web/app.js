@@ -1454,6 +1454,7 @@ function renderSeller(skipHeroAnim = false) {
         <div class="seller-meta-row">
           <span class="meta-pill">${icon('MapPin')} ${safe(locationLabel(shop.node))}</span>
           <span class="meta-pill">${icon('Tag')} ${safe(shop.category)}</span>
+          <span class="meta-pill">${icon('Clock3')} Accept timer: ${shop.acceptMinutes || 10} min</span>
           <span class="meta-pill">${icon('User')} ${safe(shop.owner)}</span>
           ${shop.phone && /[1-9]/.test(shop.phone) ? `<span class="meta-pill">${icon('Phone')} ${safe(shop.phone)}</span>` : ''}
         </div>
@@ -2141,6 +2142,7 @@ function openMyOrdersModal() {
 function openPurchaseModal(match, product, startId) {
   const {shop, listing} = match;
   const maxQty = Math.max(1, Number(listing.quantity) || 1);
+  const acceptMins = [2, 4, 6, 8, 10].includes(Number(shop.acceptMinutes)) ? Number(shop.acceptMinutes) : 10;
   let qty = 1;
   const gmapsUrl = googleMapsDirectionsUrl(currentOriginFor(startId), locationNode(shop.node), shop.name);
   const distText = meters(matchDistance(match));
@@ -2168,28 +2170,15 @@ function openPurchaseModal(match, product, startId) {
           <button type="button" class="qty-btn" id="buy-inc" aria-label="Increase quantity">+</button>
         </div>
       </div>
-      <div class="two-fields">
-        <div class="field">
-          <label for="buyer-name">Your name (optional)</label>
-          <input id="buyer-name" name="buyerName" maxlength="60" placeholder="e.g. Ali or Walk-in Buyer">
-        </div>
-        <div class="field">
-          <label for="hold-minutes">Seller acceptance window</label>
-          <div class="input-wrap">
-            <select id="hold-minutes" name="holdMinutes">
-              <option value="10" selected>10 min (Standard)</option>
-              <option value="5">5 min</option>
-              <option value="2">2 min</option>
-              <option value="1">1 min (Quick demo)</option>
-            </select><span class="select-chevron">${icon('ChevronDown')}</span>
-          </div>
-        </div>
+      <div class="field">
+        <label for="buyer-name">Your name (optional — shown to shopkeeper)</label>
+        <input id="buyer-name" name="buyerName" maxlength="60" placeholder="e.g. Ali or leave blank for Walk-in Buyer">
       </div>
       <div class="purchase-total-bar">
         <span>Pay at shop counter</span>
         <strong id="buy-total">${money(listing.price)}</strong>
       </div>
-      <p class="purchase-note">${icon('Check')} Stock deducts immediately across all devices. If the seller does not accept or complete within the selected window, stock automatically restores to this shop.</p>
+      <p class="purchase-note">${icon('Clock3')} <strong>Shop acceptance window: ${acceptMins} min.</strong> Stock deducts immediately across all devices and automatically restores if ${safe(shop.name)} does not accept within ${acceptMins} min.</p>
       <p class="inline-message" role="alert" hidden></p>
       <div class="dialog-actions">
         <button class="secondary" type="button" data-dismiss>Cancel</button>
@@ -2223,13 +2212,11 @@ function openPurchaseModal(match, product, startId) {
     submitBtn.disabled = true;
     try {
       const buyerName = dialog.querySelector('#buyer-name').value.trim();
-      const holdMinutes = Number(dialog.querySelector('#hold-minutes')?.value || 10);
       const res = await write('purchase', {
         shop: shop.id,
         product: product.id,
         quantity: qty,
         buyerName,
-        holdMinutes,
       });
       const {order, remainingQuantity} = res;
       savePassLocally(order);
@@ -2333,6 +2320,9 @@ function openShop(shop) {
       ${fieldInput('shop-phone', 'Phone number', shop?.phone, 'type="tel" maxlength="32" required placeholder="0300-1234567"')}
       ${fieldInput('shop-category', 'Shop category', shop?.category, 'maxlength="100" required placeholder="e.g. Groceries"')}
     </div>
+    ${selectField({id: 'shop-accept-minutes', label: 'Order acceptance timer (auto-restocks if unaccepted)', value: shop?.acceptMinutes ?? 10,
+      choices: [[2, '2 minutes'], [4, '4 minutes'], [6, '6 minutes'], [8, '8 minutes'], [10, '10 minutes (Default)']],
+      glyph: 'Clock3', required: true})}
     <div class="field">
       <div class="shop-picker-head">
         <label for="shop-location">Shop area &amp; sub-area (${data.nodes.filter(n => n.selectable).length} locations)</label>
@@ -2351,6 +2341,7 @@ function openShop(shop) {
         owner: values.get('shop-owner'),
         phone: values.get('shop-phone'),
         category: values.get('shop-category'),
+        acceptMinutes: Number(values.get('shop-accept-minutes') || 10),
       });
       data = await api('bootstrap');
       rememberMyShop(saved.id);

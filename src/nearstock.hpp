@@ -28,7 +28,7 @@ struct Product {
     std::string name, category;
     std::vector<std::string> keywords;
 };
-struct Shop { int id, node; std::string name, owner, phone, category; };
+struct Shop { int id, node; std::string name, owner, phone, category; int acceptMinutes = 10; };
 struct Listing { int product, shop; std::optional<int> quantity; int price; std::string updated; };
 struct RouteStep { int to, meters; std::string road; };
 
@@ -225,7 +225,7 @@ public:
                         std::optional<int> quantity, int price);
     void removeListing(int shop, int product);
     int expireStaleOrders();
-    PurchaseResult purchaseProduct(int shop, int product, int quantity, std::string buyerName, int holdMinutes = 10);
+    PurchaseResult purchaseProduct(int shop, int product, int quantity, std::string buyerName);
     std::vector<PickupOrder> shopOrders(int shop) const;
     std::optional<PickupOrder> findOrder(const std::string& code) const;
     PurchaseResult updateOrderStatus(const std::string& code, const std::string& status);

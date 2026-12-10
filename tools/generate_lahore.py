@@ -361,10 +361,12 @@ def generate(recalibrate=False):
         pantry_name = locality.get("pantry_shop") or (area + " Daily Needs")
         specialty_name = locality.get("specialty_shop") or (area + " " + SPECIALTY_NAMES[category])
 
+        # Assign realistic varied even-minute acceptance timers (2, 4, 6, 8, or 10 min) per demo store
+        even_timers = rng.sample([2, 4, 6, 8, 10], 3)
         shops.extend([
-            ["shop", corner, start + 1, corner_name, "Demo Seller", "0300-000-0000", "General store"],
-            ["shop", pantry, start + 2, pantry_name, "Demo Seller", "0300-000-0000", "Fresh Fruit & Mart"],
-            ["shop", specialty, start + 3, specialty_name, "Demo Seller", "0300-000-0000", category],
+            ["shop", corner, start + 1, corner_name, "Demo Seller", "0300-000-0000", "General store", even_timers[0]],
+            ["shop", pantry, start + 2, pantry_name, "Demo Seller", "0300-000-0000", "Fresh Fruit & Mart", even_timers[1]],
+            ["shop", specialty, start + 3, specialty_name, "Demo Seller", "0300-000-0000", category, even_timers[2]],
         ])
 
         # Stock each of the 3 shops strictly with categories that fit that shop type!

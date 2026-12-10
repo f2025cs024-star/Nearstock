@@ -24,7 +24,8 @@ json toJson(const Product& item) {
 
 json toJson(const Shop& shop, bool includeOwner = false) {
     json result = {{"id", shop.id}, {"node", shop.node}, {"name", shop.name},
-                   {"phone", shop.phone}, {"category", shop.category}};
+                   {"phone", shop.phone}, {"category", shop.category},
+                   {"acceptMinutes", shop.acceptMinutes}};
     if (includeOwner) result["owner"] = shop.owner;
     return result;
 }
@@ -216,10 +217,12 @@ int main(int argc, char* argv[]) {
 
         server.Post("/api/shop", handler([&](const auto& req) {
             const auto data = body(req);
+            const int acceptMinutes = data.contains("acceptMinutes") && !data.at("acceptMinutes").is_null()
+                ? bodyInt(data.at("acceptMinutes"), "acceptance timer", 2, 10) : 10;
             Shop shop{bodyInt(data.at("id"), "shop", 0, 1000000),
                       bodyInt(data.at("node"), "location", 0, 1000000), data.at("name").template get<std::string>(),
                       data.at("owner").template get<std::string>(), data.at("phone").template get<std::string>(),
-                      data.at("category").template get<std::string>()};
+                      data.at("category").template get<std::string>(), acceptMinutes};
             return toJson(market.saveShop(std::move(shop)), true);
         }));
 
@@ -241,13 +244,11 @@ int main(int argc, char* argv[]) {
 
         server.Post("/api/purchase", handler([&](const auto& req) {
             const auto data = body(req);
-            const int holdMinutes = data.contains("holdMinutes") && !data.at("holdMinutes").is_null()
-                ? bodyInt(data.at("holdMinutes"), "hold duration", 1, 120) : 10;
             const auto res = market.purchaseProduct(
                 bodyInt(data.at("shop"), "shop", 1, 1000000),
                 bodyInt(data.at("product"), "product", 1, 1000000),
                 bodyInt(data.at("quantity"), "quantity", 1, 500),
-                data.value("buyerName", ""), holdMinutes);
+                data.value("buyerName", ""));
             return json{{"order", toJson(res.order)}, {"remainingQuantity", res.remainingQuantity}};
         }));
 

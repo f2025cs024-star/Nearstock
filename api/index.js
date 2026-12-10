@@ -346,6 +346,8 @@ class Market {
         this.productNames.set(normalized(product.name), id);
         this.indexProduct(product);
       } else if (type === 'shop') {
+        const parsedAccept = f[7] !== undefined && f[7] !== '' ? Number(f[7]) : 10;
+        const acceptMinutes = [2, 4, 6, 8, 10].includes(parsedAccept) ? parsedAccept : 10;
         const shop = {
           id,
           node: Number(f[2]),
@@ -353,6 +355,7 @@ class Market {
           owner: f[4],
           phone: f[5],
           category: f[6],
+          acceptMinutes,
         };
         this.shopRegistry.append(shop);
         this.shops.set(id, shop);
@@ -640,6 +643,8 @@ function applyDeltaToMarket(market, delta) {
     }
   }
   for (const shop of Object.values(delta.shops || {})) {
+    const parsedAccept = Number(shop.acceptMinutes);
+    const acceptMinutes = [2, 4, 6, 8, 10].includes(parsedAccept) ? parsedAccept : 10;
     const clean = {
       id: Number(shop.id),
       node: Number(shop.node),
@@ -647,6 +652,7 @@ function applyDeltaToMarket(market, delta) {
       owner: String(shop.owner),
       phone: String(shop.phone),
       category: String(shop.category),
+      acceptMinutes,
     };
     market.shopRegistry.upsert(clean);
     market.shops.set(clean.id, clean);
@@ -1083,8 +1089,12 @@ export async function POST(request) {
       const owner = cleanText(data.owner, 'owner name');
       const phone = cleanText(data.phone, 'phone number', 32);
       const category = cleanText(data.category, 'shop category');
+      const acceptRaw = data.acceptMinutes !== undefined && data.acceptMinutes !== null
+        ? parseIntParam(data.acceptMinutes, 'acceptance timer', 2, 10)
+        : 10;
+      if (acceptRaw % 2 !== 0) throw new Error('Choose an even acceptance timer between 2 and 10 minutes.');
       if (id === 0) id = market.shops.size ? Math.max(...market.shops.keys()) + 1 : 1;
-      const shop = {id, node, name, owner, phone, category};
+      const shop = {id, node, name, owner, phone, category, acceptMinutes: acceptRaw};
       market.shopRegistry.upsert(shop);
       market.shops.set(id, shop);
       localDelta.shops[String(id)] = shop;
@@ -1140,13 +1150,11 @@ export async function POST(request) {
       const shopId = parseIntParam(data.shop, 'shop', 1, MAX_ID);
       const productId = parseIntParam(data.product, 'product', 1, MAX_ID);
       const quantity = parseIntParam(data.quantity, 'quantity', 1, 500);
-      const holdMinutes = data.holdMinutes !== undefined && data.holdMinutes !== null
-        ? parseIntParam(data.holdMinutes, 'hold duration', 1, 120)
-        : 10;
       const shop = market.shops.get(shopId);
       const product = market.products.get(productId);
       if (!shop) throw new Error('Shop not found.');
       if (!product) throw new Error('Product not found.');
+      const holdMinutes = [2, 4, 6, 8, 10].includes(Number(shop.acceptMinutes)) ? Number(shop.acceptMinutes) : 10;
       const listing = market.byProduct.get(productId)?.get(shopId);
       if (!listing) throw new Error('This product is not listed at this shop.');
       if (listing.quantity === null || listing.quantity <= 0) {
