@@ -15,7 +15,7 @@ const header = document.querySelector('#header-actions');
 const dialog = document.querySelector('#dialog');
 const toast = document.querySelector('#toast');
 
-let data, activeMap, toastTimer, placeholderTimer;
+let data, activeMap, toastTimer, placeholderTimer, orderCountdownTimer;
 let navigation = 0;
 let cleanupFullscreen = null;
 let routeRenderRevision = 0;
@@ -1574,28 +1574,42 @@ function renderSeller(skipHeroAnim = false) {
       <div class="orders-panel-head">
         <div>
           <h2>${icon('ShoppingBasket')} Live Pickup Orders (FIFO Queue)</h2>
-          <p>Stock is automatically deducted when buyers reserve items. Confirm pickup or cancel to auto-restock.</p>
+          <p>Accept or complete reservations before the timer expires — unaccepted orders automatically restock this shop to pre-reservation levels.</p>
         </div>
-        <span class="badge in">${(seller.orders || []).filter(o => o.status === 'reserved').length} pending pickup</span>
+        <span class="badge in">${(seller.orders || []).filter(o => o.status === 'reserved' || o.status === 'accepted').length} active</span>
       </div>
       <div class="orders-list">
-        ${(seller.orders || []).slice(0, 8).map(order => `
+        ${(seller.orders || []).slice(0, 10).map(order => {
+          const isReserved = order.status === 'reserved';
+          const isAccepted = order.status === 'accepted';
+          const badgeClass = order.status === 'picked_up' || isAccepted ? 'in'
+            : (order.status === 'cancelled' || order.status === 'expired') ? 'out' : 'low';
+          const badgeHtml = isReserved
+            ? `<span class="badge low" data-expires-at="${safe(order.expiresAt || '')}">${icon('Clock3')} <span class="order-timer">Pending…</span></span>`
+            : isAccepted
+              ? `<span class="badge in">${icon('Check')} Accepted · Ready for pickup</span>`
+              : order.status === 'picked_up'
+                ? `<span class="badge in">${icon('Check')} Completed · Picked up</span>`
+                : order.status === 'expired'
+                  ? `<span class="badge out">Expired · Auto-restocked (+${order.quantity})</span>`
+                  : `<span class="badge out">Cancelled · Restocked (+${order.quantity})</span>`;
+          return `
           <div class="order-row ${safe(order.status)}">
             <div class="order-code-wrap">
               <span class="order-code">${safe(order.code)}</span>
-              <span class="badge ${order.status === 'picked_up' ? 'in' : order.status === 'cancelled' ? 'out' : 'low'}">
-                ${order.status === 'picked_up' ? 'Picked up' : order.status === 'cancelled' ? 'Cancelled · Restocked' : 'Reserved · Hold 30m'}
-              </span>
+              ${badgeHtml}
             </div>
             <div class="order-meta">
               <strong>${safe(order.productName)} × ${order.quantity}</strong>
               <small>${safe(order.buyerName)} · ${money(order.totalPrice)} · ${safe(date(order.createdAt))}</small>
             </div>
-            ${order.status === 'reserved' ? `<div class="order-actions">
-              <button type="button" class="restock-btn" data-order-code="${safe(order.code)}" data-order-status="picked_up">${icon('Check')} Mark picked up</button>
+            ${(isReserved || isAccepted) ? `<div class="order-actions">
+              ${isReserved ? `<button type="button" class="accept-order-btn" data-order-code="${safe(order.code)}" data-order-status="accepted">${icon('Check')} Accept</button>` : ''}
+              <button type="button" class="restock-btn" data-order-code="${safe(order.code)}" data-order-status="picked_up">${icon('Check')} Complete</button>
               <button type="button" class="secondary order-cancel-btn" data-order-code="${safe(order.code)}" data-order-status="cancelled">Cancel &amp; restock</button>
             </div>` : ''}
-          </div>`).join('')}
+          </div>`;
+        }).join('')}
       </div>
     </section>` : ''}
 
@@ -1756,12 +1770,51 @@ function renderSeller(skipHeroAnim = false) {
       await loadSeller(seller.shop, navigation, true);
       notify(status === 'cancelled'
         ? `Order ${code} cancelled — stock automatically restored (${res.remainingQuantity} in stock).`
-        : `Order ${code} marked as picked up.`);
+        : status === 'accepted'
+          ? `Order ${code} accepted — reservation locked for buyer pickup.`
+          : `Order ${code} marked as completed.`);
     } catch (error) {
       notify(error.message);
       btn.disabled = false;
     }
   }));
+
+  // Live 1-second countdown for pending reservations; auto-reloads & restores stock when timer hits 0
+  clearInterval(orderCountdownTimer);
+  const startOrderTimers = () => {
+    const badges = [...app.querySelectorAll('[data-expires-at]')];
+    if (!badges.length) return;
+    let refreshing = false;
+    const tick = () => {
+      if (!app.querySelector('.orders-panel')) { clearInterval(orderCountdownTimer); return; }
+      const now = Date.now();
+      let anyExpired = false;
+      for (const badge of badges) {
+        const expMs = Date.parse(badge.dataset.expiresAt || '');
+        const label = badge.querySelector('.order-timer');
+        if (!label || !Number.isFinite(expMs)) continue;
+        const leftSec = Math.ceil((expMs - now) / 1000);
+        if (leftSec <= 0) {
+          label.textContent = 'Expired — restocking…';
+          anyExpired = true;
+        } else {
+          const mins = Math.floor(leftSec / 60);
+          const secs = String(leftSec % 60).padStart(2, '0');
+          label.textContent = `Accept in ${mins}m ${secs}s`;
+        }
+      }
+      if (anyExpired && !refreshing && seller.shop) {
+        refreshing = true;
+        clearInterval(orderCountdownTimer);
+        loadSeller(seller.shop, navigation, true).then(() => {
+          notify('Unaccepted reservation expired — shelf stock automatically restored to pre-reservation count.');
+        });
+      }
+    };
+    tick();
+    orderCountdownTimer = setInterval(tick, 1000);
+  };
+  startOrderTimers();
 
   renderInventory();
   if (!skipHeroAnim) animateSellerScroll(app);
@@ -1822,15 +1875,28 @@ function openPurchaseModal(match, product, startId) {
           <button type="button" class="qty-btn" id="buy-inc" aria-label="Increase quantity">+</button>
         </div>
       </div>
-      <div class="field">
-        <label for="buyer-name">Your name (optional — shown to shopkeeper)</label>
-        <input id="buyer-name" name="buyerName" maxlength="60" placeholder="e.g. Ali, Sara, or leave blank for Walk-in Buyer">
+      <div class="two-fields">
+        <div class="field">
+          <label for="buyer-name">Your name (optional)</label>
+          <input id="buyer-name" name="buyerName" maxlength="60" placeholder="e.g. Ali or Walk-in Buyer">
+        </div>
+        <div class="field">
+          <label for="hold-minutes">Seller acceptance window</label>
+          <div class="input-wrap">
+            <select id="hold-minutes" name="holdMinutes">
+              <option value="30" selected>30 min (Standard)</option>
+              <option value="15">15 min</option>
+              <option value="5">5 min</option>
+              <option value="1">1 min (Quick demo)</option>
+            </select><span class="select-chevron">${icon('ChevronDown')}</span>
+          </div>
+        </div>
       </div>
       <div class="purchase-total-bar">
         <span>Pay at shop counter</span>
         <strong id="buy-total">${money(listing.price)}</strong>
       </div>
-      <p class="purchase-note">${icon('Check')} Stock deducts automatically across all devices the moment you confirm. Held for 30 minutes.</p>
+      <p class="purchase-note">${icon('Check')} Stock deducts immediately across all devices. If the seller does not accept or complete within the selected window, stock automatically restores to this shop.</p>
       <p class="inline-message" role="alert" hidden></p>
       <div class="dialog-actions">
         <button class="secondary" type="button" data-dismiss>Cancel</button>
@@ -1864,11 +1930,13 @@ function openPurchaseModal(match, product, startId) {
     submitBtn.disabled = true;
     try {
       const buyerName = dialog.querySelector('#buyer-name').value.trim();
+      const holdMinutes = Number(dialog.querySelector('#hold-minutes')?.value || 30);
       const res = await write('purchase', {
         shop: shop.id,
         product: product.id,
         quantity: qty,
         buyerName,
+        holdMinutes,
       });
       const {order, remainingQuantity} = res;
       // Save recent pickup pass locally for convenience
@@ -1892,6 +1960,7 @@ function openPurchaseModal(match, product, startId) {
             <div><span>Item</span><strong>${safe(order.productName)} × ${order.quantity}</strong></div>
             <div><span>Shop</span><strong>${safe(order.shopName)}</strong></div>
             <div><span>Total to pay</span><strong>${money(order.totalPrice)}</strong></div>
+            <div><span>Acceptance window</span><strong>${order.holdMinutes || 30} min (auto-restocks if unaccepted)</strong></div>
             <div><span>Live shelf stock</span><strong class="${remainingQuantity > 0 ? 'stock-ok' : 'stock-zero'}">${remainingQuantity > 0 ? `${remainingQuantity} left in stock` : '0 left — now Out of stock'}</strong></div>
           </div>
           <div class="dialog-actions">
@@ -2190,6 +2259,7 @@ function renderRoute(focus = false) {
   ++navigation;
   cleanupMotion();
   clearInterval(placeholderTimer);
+  clearInterval(orderCountdownTimer);
   cleanupFullscreen?.();
   cleanupFullscreen = null;
   activeMap?.disconnect();

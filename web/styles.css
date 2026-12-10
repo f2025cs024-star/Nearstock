@@ -791,7 +791,7 @@ select{appearance:none;padding-right:28px;cursor:pointer}
   display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
   padding:12px 14px;border-radius:14px;background:var(--paper);border:1px solid var(--line);
 }
-.order-row.picked_up,.order-row.cancelled{opacity:.76}
+.order-row.picked_up,.order-row.cancelled,.order-row.expired{opacity:.76}
 .order-code-wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .order-code{
   font-family:var(--display);font-size:14px;font-weight:800;letter-spacing:0.04em;
@@ -801,6 +801,14 @@ select{appearance:none;padding-right:28px;cursor:pointer}
 .order-meta strong{display:block;font-size:14px;font-family:var(--display)}
 .order-meta small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
 .order-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.accept-order-btn{
+  display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:8px;border:0;
+  background:linear-gradient(135deg,#0f6b56,#0d4f40);color:#fff;font-size:11px;font-weight:800;
+  transition:transform .15s,box-shadow .15s;
+}
+.accept-order-btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(15,107,86,0.28)}
+.accept-order-btn svg{width:13px;height:13px}
+[data-theme="dark"] .accept-order-btn{background:linear-gradient(135deg,#10b981,#059669);color:#042016}
 .order-cancel-btn{min-height:30px;padding:5px 10px;font-size:11.5px;border-radius:8px}
 .result-detail{
   margin-top:8px;color:var(--muted-soft);font-size:10.5px;

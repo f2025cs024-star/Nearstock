@@ -108,8 +108,7 @@ std::string fieldText(std::string value, const char* label, std::size_t limit = 
     return value;
 }
 
-std::string nowUtc() {
-    const auto time = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+std::string utcFromEpoch(std::time_t time) {
     std::tm utc{};
 #ifdef _WIN32
     gmtime_s(&utc, &time);
@@ -119,6 +118,10 @@ std::string nowUtc() {
     std::ostringstream out;
     out << std::put_time(&utc, "%Y-%m-%dT%H:%M:%SZ");
     return out.str();
+}
+
+std::string nowUtc() {
+    return utcFromEpoch(std::chrono::system_clock::to_time_t(std::chrono::system_clock::now()));
 }
 
 constexpr int maxId = 1000000;
@@ -726,10 +729,33 @@ void Market::removeListing(int shop, int product) {
     commit(std::move(updated));
 }
 
-PurchaseResult Market::purchaseProduct(int shop, int product, int quantity, std::string buyerName) {
+int Market::expireStaleOrders() {
+    const std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    int expiredCount = 0;
+    State updated = state_;
+    const std::string stamp = utcFromEpoch(now);
+    for (auto& order : orderQueue_) {
+        if (order.status != "reserved" || order.expiresEpoch <= 0 || now < order.expiresEpoch) continue;
+        if (updated.byProduct.count(order.product) && updated.byProduct.at(order.product).count(order.shop)) {
+            Listing& target = updated.byProduct.at(order.product).at(order.shop);
+            target.quantity = target.quantity.value_or(0) + order.quantity;
+            target.updated = stamp;
+        }
+        order.status = "expired";
+        ++expiredCount;
+    }
+    if (expiredCount > 0) {
+        commit(std::move(updated));
+    }
+    return expiredCount;
+}
+
+PurchaseResult Market::purchaseProduct(int shop, int product, int quantity, std::string buyerName, int holdMinutes) {
+    expireStaleOrders();
     if (!state_.shops.count(shop)) throw std::invalid_argument("Shop not found.");
     if (!state_.products.count(product)) throw std::invalid_argument("Product not found.");
     if (quantity < 1 || quantity > 500) throw std::invalid_argument("Enter a quantity between 1 and 500.");
+    if (holdMinutes < 1 || holdMinutes > 120) holdMinutes = 30;
     if (!state_.byProduct.count(product) || !state_.byProduct.at(product).count(shop)) {
         throw std::invalid_argument("This product is not listed at this shop.");
     }
@@ -742,11 +768,16 @@ PurchaseResult Market::purchaseProduct(int shop, int product, int quantity, std:
         throw std::invalid_argument("Only " + std::to_string(*current.quantity) + " left in stock.");
     }
 
+    const std::time_t nowEpoch = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    const std::time_t expiresEpoch = nowEpoch + static_cast<std::time_t>(holdMinutes) * 60;
+    const std::string createdStamp = utcFromEpoch(nowEpoch);
+    const std::string expiresStamp = utcFromEpoch(expiresEpoch);
+
     State updated = state_;
     Listing& target = updated.byProduct.at(product).at(shop);
     const int remaining = *target.quantity - quantity;
     target.quantity = remaining;
-    target.updated = nowUtc();
+    target.updated = createdStamp;
     commit(std::move(updated));
 
     std::string cleanBuyer;
@@ -774,7 +805,10 @@ PurchaseResult Market::purchaseProduct(int shop, int product, int quantity, std:
         target.price * quantity,
         std::move(cleanBuyer),
         "reserved",
-        target.updated,
+        createdStamp,
+        expiresStamp,
+        holdMinutes,
+        expiresEpoch,
     };
     orderQueue_.push_back(order);
     if (orderQueue_.size() > 250) orderQueue_.pop_front();
@@ -791,13 +825,17 @@ std::vector<PickupOrder> Market::shopOrders(int shop) const {
 }
 
 PurchaseResult Market::updateOrderStatus(const std::string& code, const std::string& status) {
-    if (status != "picked_up" && status != "cancelled") {
+    expireStaleOrders();
+    if (status != "accepted" && status != "picked_up" && status != "cancelled") {
         throw std::invalid_argument("Invalid order status.");
     }
     for (auto& order : orderQueue_) {
         if (order.code != code) continue;
-        if (order.status != "reserved") {
+        if (order.status != "reserved" && order.status != "accepted") {
             throw std::invalid_argument("This order has already been " + order.status + ".");
+        }
+        if (status == "accepted" && order.status != "reserved") {
+            throw std::invalid_argument("This order is already accepted.");
         }
         int remaining = 0;
         if (status == "cancelled" && state_.byProduct.count(order.product) &&

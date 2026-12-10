@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ctime>
 #include <deque>
 #include <filesystem>
 #include <map>
@@ -55,8 +56,11 @@ struct PickupOrder {
     int unitPrice = 0;
     int totalPrice = 0;
     std::string buyerName;
-    std::string status; // "reserved" | "picked_up" | "cancelled"
+    std::string status; // "reserved" | "accepted" | "picked_up" | "cancelled" | "expired"
     std::string createdAt;
+    std::string expiresAt;
+    int holdMinutes = 30;
+    std::time_t expiresEpoch = 0;
 };
 
 struct PurchaseResult {
@@ -220,7 +224,8 @@ public:
     Listing saveListing(int shop, int product, std::string name, std::string category,
                         std::optional<int> quantity, int price);
     void removeListing(int shop, int product);
-    PurchaseResult purchaseProduct(int shop, int product, int quantity, std::string buyerName);
+    int expireStaleOrders();
+    PurchaseResult purchaseProduct(int shop, int product, int quantity, std::string buyerName, int holdMinutes = 30);
     std::vector<PickupOrder> shopOrders(int shop) const;
     PurchaseResult updateOrderStatus(const std::string& code, const std::string& status);
 

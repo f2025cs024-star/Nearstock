@@ -49,7 +49,8 @@ json toJson(const PickupOrder& order) {
             {"shopName", order.shopName}, {"productName", order.productName},
             {"quantity", order.quantity}, {"unitPrice", order.unitPrice},
             {"totalPrice", order.totalPrice}, {"buyerName", order.buyerName},
-            {"status", order.status}, {"createdAt", order.createdAt}};
+            {"status", order.status}, {"createdAt", order.createdAt},
+            {"expiresAt", order.expiresAt}, {"holdMinutes", order.holdMinutes}};
 }
 
 int readInt(const std::string& input, const char* field, int min, int max) {
@@ -189,6 +190,7 @@ int main(int argc, char* argv[]) {
         }));
 
         server.Get("/api/search", handler([&](const auto& req) {
+            market.expireStaleOrders();
             const std::size_t limit = req.has_param("limit")
                 ? static_cast<std::size_t>(queryInt(req, "limit", "limit", 1, 20))
                 : 6;
@@ -202,6 +204,7 @@ int main(int argc, char* argv[]) {
         }));
 
         server.Get("/api/inventory", handler([&](const auto& req) {
+            market.expireStaleOrders();
             const int id = queryInt(req, "shop", "shop", 1, 1000000);
             json rows = json::array();
             for (const auto& listing : market.inventory(id)) {
@@ -238,15 +241,18 @@ int main(int argc, char* argv[]) {
 
         server.Post("/api/purchase", handler([&](const auto& req) {
             const auto data = body(req);
+            const int holdMinutes = data.contains("holdMinutes") && !data.at("holdMinutes").is_null()
+                ? bodyInt(data.at("holdMinutes"), "hold duration", 1, 120) : 30;
             const auto res = market.purchaseProduct(
                 bodyInt(data.at("shop"), "shop", 1, 1000000),
                 bodyInt(data.at("product"), "product", 1, 1000000),
                 bodyInt(data.at("quantity"), "quantity", 1, 500),
-                data.value("buyerName", ""));
+                data.value("buyerName", ""), holdMinutes);
             return json{{"order", toJson(res.order)}, {"remainingQuantity", res.remainingQuantity}};
         }));
 
         server.Get("/api/orders", handler([&](const auto& req) {
+            market.expireStaleOrders();
             const int id = queryInt(req, "shop", "shop", 1, 1000000);
             json list = json::array();
             for (const auto& order : market.shopOrders(id)) list.push_back(toJson(order));

@@ -672,6 +672,45 @@ function applyDeltaToMarket(market, delta) {
   }
 }
 
+async function expireStaleOrders(market, delta) {
+  if (!Array.isArray(delta.orders) || !delta.orders.length) return 0;
+  const nowMs = Date.now();
+  const stamp = new Date(nowMs).toISOString().replace(/\.\d+Z$/, 'Z');
+  let expiredCount = 0;
+  for (const order of delta.orders) {
+    if (order.status !== 'reserved') continue;
+    const expMs = order.expiresAt
+      ? Date.parse(order.expiresAt)
+      : (Date.parse(order.createdAt || '') + (Number(order.holdMinutes) || 30) * 60000);
+    if (!Number.isFinite(expMs) || nowMs < expMs) continue;
+
+    const prodId = Number(order.product);
+    const shopId = Number(order.shop);
+    const listing = market.byProduct.get(prodId)?.get(shopId);
+    if (listing) {
+      const restored = {
+        product: prodId,
+        shop: shopId,
+        quantity: (listing.quantity ?? 0) + Number(order.quantity || 0),
+        price: listing.price,
+        updated: stamp,
+      };
+      market.byProduct.get(prodId).set(shopId, restored);
+      const key = `${shopId}:${prodId}`;
+      delete delta.deleted[key];
+      delta.listings[key] = restored;
+    }
+    order.status = 'expired';
+    order.expiredAt = stamp;
+    expiredCount++;
+  }
+  if (expiredCount > 0) {
+    await saveRemoteDelta(delta);
+    cachedDeltaRaw = JSON.stringify(delta);
+  }
+  return expiredCount;
+}
+
 async function getMarket(forceSync = false) {
   const hasRedis = Boolean(getRedisConfig());
   if (hasRedis) {
@@ -685,6 +724,7 @@ async function getMarket(forceSync = false) {
         localDelta = remote;
         cachedDeltaRaw = serialized;
       }
+      await expireStaleOrders(cachedMarket, localDelta);
       return cachedMarket;
     }
   }
@@ -692,6 +732,7 @@ async function getMarket(forceSync = false) {
     cachedMarket = new Market(resolveDataDir());
     applyDeltaToMarket(cachedMarket, localDelta);
   }
+  await expireStaleOrders(cachedMarket, localDelta);
   return cachedMarket;
 }
 
@@ -1080,6 +1121,9 @@ export async function POST(request) {
       const shopId = parseIntParam(data.shop, 'shop', 1, MAX_ID);
       const productId = parseIntParam(data.product, 'product', 1, MAX_ID);
       const quantity = parseIntParam(data.quantity, 'quantity', 1, 500);
+      const holdMinutes = data.holdMinutes !== undefined && data.holdMinutes !== null
+        ? parseIntParam(data.holdMinutes, 'hold duration', 1, 120)
+        : 30;
       const shop = market.shops.get(shopId);
       const product = market.products.get(productId);
       if (!shop) throw new Error('Shop not found.');
@@ -1094,7 +1138,9 @@ export async function POST(request) {
       }
 
       const remaining = listing.quantity - quantity;
-      const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+      const nowMs = Date.now();
+      const now = new Date(nowMs).toISOString().replace(/\.\d+Z$/, 'Z');
+      const expiresAt = new Date(nowMs + holdMinutes * 60000).toISOString().replace(/\.\d+Z$/, 'Z');
       const updatedListing = {
         product: productId,
         shop: shopId,
@@ -1121,6 +1167,8 @@ export async function POST(request) {
         buyerName,
         status: 'reserved',
         createdAt: now,
+        expiresAt,
+        holdMinutes,
       };
       if (!Array.isArray(localDelta.orders)) localDelta.orders = [];
       localDelta.orders.push(order);
@@ -1134,13 +1182,18 @@ export async function POST(request) {
     if (route === 'order-status') {
       const code = String(data.code ?? '').trim();
       const status = String(data.status ?? '').trim();
-      if (!code || (status !== 'picked_up' && status !== 'cancelled')) {
+      if (!code || (status !== 'accepted' && status !== 'picked_up' && status !== 'cancelled')) {
         throw new Error('Invalid order status update.');
       }
       if (!Array.isArray(localDelta.orders)) localDelta.orders = [];
       const order = localDelta.orders.find(o => o.code === code);
       if (!order) throw new Error('Pickup order not found.');
-      if (order.status !== 'reserved') throw new Error(`This order has already been ${order.status}.`);
+      if (order.status !== 'reserved' && order.status !== 'accepted') {
+        throw new Error(`This order has already been ${order.status}.`);
+      }
+      if (status === 'accepted' && order.status !== 'reserved') {
+        throw new Error('This order is already accepted.');
+      }
 
       let remaining = 0;
       const listing = market.byProduct.get(order.product)?.get(order.shop);
