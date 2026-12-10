@@ -1886,9 +1886,9 @@ function statusStepHtml(order) {
     : s === 'picked_up'
       ? 'Completed — Order picked up'
       : s === 'cancelled'
-        ? 'Cancelled by seller — Stock restored'
+        ? 'Cancelled by seller'
         : s === 'expired'
-          ? 'Expired (seller did not accept in time) — Stock restored'
+          ? 'Expired — Not accepted in time'
           : `Waiting for seller to accept · ${timerStr} left`;
 
   return `
@@ -1933,7 +1933,7 @@ function showPickupPassModal(initialOrder, remainingQuantity, gmapsUrl) {
           <div><span>Item</span><strong>${safe(currentOrder.productName)} × ${currentOrder.quantity}</strong></div>
           <div><span>Shop</span><strong>${safe(currentOrder.shopName)}</strong></div>
           <div><span>Total to pay</span><strong>${money(currentOrder.totalPrice)}</strong></div>
-          <div><span>Acceptance window</span><strong>${currentOrder.holdMinutes || 10} min (auto-restocks if unaccepted)</strong></div>
+          <div><span>Acceptance window</span><strong>${currentOrder.holdMinutes || 10} min</strong></div>
           ${remainingQuantity !== null && remainingQuantity !== undefined
             ? `<div><span>Live shelf stock</span><strong class="${remainingQuantity > 0 ? 'stock-ok' : 'stock-zero'}">${remainingQuantity > 0 ? `${remainingQuantity} left in stock` : '0 left — now Out of stock'}</strong></div>`
             : ''}
@@ -1969,8 +1969,8 @@ function showPickupPassModal(initialOrder, remainingQuantity, gmapsUrl) {
       if (prevStatus !== currentOrder.status) {
         if (currentOrder.status === 'accepted') notify(`Order ${currentOrder.code} accepted by ${currentOrder.shopName}! Ready for pickup.`);
         else if (currentOrder.status === 'picked_up') notify(`Order ${currentOrder.code} marked completed!`);
-        else if (currentOrder.status === 'cancelled') notify(`Order ${currentOrder.code} was cancelled by the seller and stock was restored.`);
-        else if (currentOrder.status === 'expired') notify(`Order ${currentOrder.code} expired — stock was automatically restored.`);
+        else if (currentOrder.status === 'cancelled') notify(`Order ${currentOrder.code} was cancelled by the seller.`);
+        else if (currentOrder.status === 'expired') notify(`Order ${currentOrder.code} expired (not accepted in time).`);
       }
       if (['picked_up', 'cancelled', 'expired'].includes(currentOrder.status)) stopPolling();
     } catch {}
@@ -2026,7 +2026,7 @@ function openMyOrdersModal() {
     if (!trackedOrder) {
       host.innerHTML = `<div class="track-placeholder">
         ${icon('ShoppingBasket')}
-        <p>Enter your <strong>Pickup Code</strong> (e.g. <code>NS-4821</code> or <code>4821</code>) to check live whether the seller has accepted, completed, or restocked your reservation.</p>
+        <p>Enter your <strong>Pickup Code</strong> (e.g. <code>NS-1001</code> or <code>1001</code>) to check live whether the seller has accepted, completed, or cancelled your reservation.</p>
       </div>`;
       return;
     }
@@ -2086,8 +2086,8 @@ function openMyOrdersModal() {
       if (prevStatus && prevStatus !== trackedOrder.status) {
         if (trackedOrder.status === 'accepted') notify(`Order ${trackedOrder.code} accepted by ${trackedOrder.shopName}! Ready for pickup.`);
         else if (trackedOrder.status === 'picked_up') notify(`Order ${trackedOrder.code} marked completed!`);
-        else if (trackedOrder.status === 'cancelled') notify(`Order ${trackedOrder.code} was cancelled — stock restored.`);
-        else if (trackedOrder.status === 'expired') notify(`Order ${trackedOrder.code} expired — stock automatically restored.`);
+        else if (trackedOrder.status === 'cancelled') notify(`Order ${trackedOrder.code} was cancelled by the seller.`);
+        else if (trackedOrder.status === 'expired') notify(`Order ${trackedOrder.code} expired (not accepted in time).`);
       }
 
       stopPolling();
@@ -2178,7 +2178,7 @@ function openPurchaseModal(match, product, startId) {
         <span>Pay at shop counter</span>
         <strong id="buy-total">${money(listing.price)}</strong>
       </div>
-      <p class="purchase-note">${icon('Clock3')} <strong>Shop acceptance window: ${acceptMins} min.</strong> Stock deducts immediately across all devices and automatically restores if ${safe(shop.name)} does not accept within ${acceptMins} min.</p>
+      <p class="purchase-note">${icon('Clock3')} <strong>Shop acceptance window: ${acceptMins} min.</strong> Your reservation is sent to ${safe(shop.name)} for confirmation within ${acceptMins} min.</p>
       <p class="inline-message" role="alert" hidden></p>
       <div class="dialog-actions">
         <button class="secondary" type="button" data-dismiss>Cancel</button>
