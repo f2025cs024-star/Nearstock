@@ -1573,7 +1573,7 @@ function renderSeller(skipHeroAnim = false) {
     ${shop && (seller.orders || []).length ? `<section class="orders-panel" aria-label="Live pickup orders queue">
       <div class="orders-panel-head">
         <div>
-          <h2>${icon('ShoppingBasket')} Live Pickup Orders (FIFO Queue)</h2>
+          <h2>${icon('ShoppingBasket')} Live Pickup Orders</h2>
           <p>Accept or complete reservations before the timer expires — unaccepted orders automatically restock this shop to pre-reservation levels.</p>
         </div>
         <span class="badge in">${(seller.orders || []).filter(o => o.status === 'reserved' || o.status === 'accepted').length} active</span>
