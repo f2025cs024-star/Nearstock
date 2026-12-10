@@ -344,7 +344,18 @@ svg:not(.leaflet-zoom-animated){width:18px;height:18px;display:block;flex:none}
 }
 .hero-map{height:440px}
 .map-viewport,.real-map-canvas,.map-shell canvas.fallback-canvas{display:block;width:100%;height:100%}
+.map-viewport{position:relative}
 .map-viewport,.real-map-canvas{overscroll-behavior:contain;-webkit-user-select:none;user-select:none}
+.leaflet-container.leaflet-touch-drag{touch-action:pan-y!important}
+.map-touch-hint{
+  position:absolute;inset:0;z-index:620;pointer-events:none;
+  display:grid;place-items:center;padding:16px;
+  background:rgba(10,22,17,0.34);backdrop-filter:blur(2px);
+  color:#fff;font-family:var(--display);font-size:14px;font-weight:800;letter-spacing:-0.01em;
+  text-shadow:0 2px 10px rgba(0,0,0,0.4);
+  opacity:0;transition:opacity .22s var(--ease-out);
+}
+.map-touch-hint.visible{opacity:1}
 .map-note,.map-shop,.map-controls,.map-toolbar,.map-hud{position:absolute;z-index:500}
 
 .map-note{
@@ -793,7 +804,7 @@ select{appearance:none;padding-right:28px;cursor:pointer}
   position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;
 }
 .buyer-workspace.is-fullscreen .buyer-dock,.buyer-workspace.is-fullscreen .dock-reopen{display:none!important}
-.is-fullscreen .leaflet-container{touch-action:none!important}
+.is-fullscreen .leaflet-container{touch-action:pan-y!important}
 body.map-fullscreen-open{overflow:hidden}
 body.map-fullscreen-open .mobile-tabbar{display:none!important}
 

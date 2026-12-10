@@ -549,7 +549,7 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
     scrollWheelZoom: !options.hero,
     attributionControl: false,
     dragging: true,
-    touchZoom: true,
+    touchZoom: false,
     tap: false,
     bounceAtZoomLimits: false,
     inertia: true,
@@ -558,13 +558,111 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
     easeLinearity: 0.2,
     wheelDebounceTime: 25,
     wheelPxPerZoomLevel: 90,
-    zoomSnap: 0.25,
+    zoomSnap: 0,
     zoomDelta: 0.5,
   });
 
   if (typeof options.onMapPick === 'function') {
     map.on('click', event => options.onMapPick({lat: event.latlng.lat, lng: event.latlng.lng}));
   }
+
+  // Two-finger-only touch panning (up, down, left, right) + simultaneous pinch zoom.
+  // Single finger on touchscreens never moves the map (scrolls page normally + shows brief hint).
+  const touchHint = document.createElement('div');
+  touchHint.className = 'map-touch-hint';
+  touchHint.textContent = 'Use two fingers to move the map';
+  touchHint.setAttribute('aria-hidden', 'true');
+  container.appendChild(touchHint);
+
+  let hintTimer = null;
+  const showTouchHint = () => {
+    touchHint.classList.add('visible');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => touchHint.classList.remove('visible'), 1400);
+  };
+  const hideTouchHint = () => {
+    clearTimeout(hintTimer);
+    touchHint.classList.remove('visible');
+  };
+
+  let singleStart = null;
+  let twoMid = null;
+  let twoDist = 0;
+
+  const touchMetrics = touches => {
+    const a = touches[0], b = touches[1];
+    return {
+      mid: {x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2},
+      dist: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY),
+    };
+  };
+
+  mapEl.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse') map.dragging.enable();
+    else map.dragging.disable();
+  }, {capture: true});
+
+  mapEl.addEventListener('touchstart', event => {
+    map.dragging.disable();
+    if (event.touches.length === 1) {
+      twoMid = null;
+      twoDist = 0;
+      singleStart = {x: event.touches[0].clientX, y: event.touches[0].clientY};
+    } else if (event.touches.length >= 2) {
+      singleStart = null;
+      hideTouchHint();
+      const m = touchMetrics(event.touches);
+      twoMid = m.mid;
+      twoDist = m.dist;
+    }
+  }, {passive: true, capture: true});
+
+  mapEl.addEventListener('touchmove', event => {
+    if (event.touches.length === 1) {
+      if (singleStart) {
+        const dx = Math.abs(event.touches[0].clientX - singleStart.x);
+        const dy = Math.abs(event.touches[0].clientY - singleStart.y);
+        if (dx > 16 || dy > 16) {
+          showTouchHint();
+          singleStart = null;
+        }
+      }
+      return; // allow normal 1-finger page scroll
+    }
+    if (event.touches.length >= 2) {
+      event.preventDefault();
+      event.stopPropagation();
+      const m = touchMetrics(event.touches);
+      if (twoMid) {
+        const panX = twoMid.x - m.mid.x;
+        const panY = twoMid.y - m.mid.y;
+        if (panX !== 0 || panY !== 0) {
+          map.panBy([panX, panY], {animate: false});
+        }
+      }
+      if (twoDist > 12 && m.dist > 12) {
+        const scale = m.dist / twoDist;
+        if (Math.abs(scale - 1) > 0.008) {
+          const rect = mapEl.getBoundingClientRect();
+          const focal = L.point(m.mid.x - rect.left, m.mid.y - rect.top);
+          const nextZoom = Math.min(19, Math.max(2, map.getZoom() + Math.log2(scale)));
+          map.setZoomAround(focal, nextZoom, {animate: false});
+        }
+      }
+      twoMid = m.mid;
+      twoDist = m.dist;
+    }
+  }, {passive: false, capture: true});
+
+  mapEl.addEventListener('touchend', event => {
+    if (event.touches.length < 2) {
+      twoMid = null;
+      twoDist = 0;
+    }
+    if (event.touches.length === 0) {
+      singleStart = null;
+    }
+  }, {passive: true, capture: true});
 
   // Smooth 2D trackpad panning (up/down/left/right) while keeping pinch-zoom & mouse-wheel zoom
   let isFullscreen = false;
@@ -889,14 +987,14 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
       isFullscreen = Boolean(enabled);
       if (enabled) map.scrollWheelZoom.enable();
       else if (options.hero) map.scrollWheelZoom.disable();
-      map.dragging.enable();
-      map.touchZoom.enable();
       const refresh = () => map.invalidateSize({animate: false, pan: false});
       requestAnimationFrame(refresh);
       setTimeout(refresh, 80);
       setTimeout(refresh, 260);
     },
     disconnect() {
+      clearTimeout(hintTimer);
+      touchHint.remove();
       resizeObserver.disconnect();
       map.remove();
     },
