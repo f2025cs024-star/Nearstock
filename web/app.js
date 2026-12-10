@@ -1992,10 +1992,19 @@ function showPickupPassModal(initialOrder, remainingQuantity, gmapsUrl) {
   dialog.addEventListener('close', onClose);
 }
 
+function normalizePickupCode(raw) {
+  const clean = String(raw ?? '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!clean) return '';
+  if (/^\d{4}$/.test(clean)) return `NS-${clean}`;
+  if (/^NS\d{4}$/.test(clean)) return `NS-${clean.slice(2)}`;
+  return clean;
+}
+
 function openMyOrdersModal() {
   let pollTimer = null;
   let tickTimer = null;
-  let passes = getSavedPasses();
+  let trackedOrder = null;
+  let recentCodes = getSavedPasses().map(o => o.code).filter(Boolean);
 
   const stopPolling = () => {
     clearInterval(pollTimer);
@@ -2010,127 +2019,117 @@ function openMyOrdersModal() {
     return destNode ? googleMapsDirectionsUrl(currentOriginFor(buyer.start), destNode, order.shopName) : '';
   };
 
-  const renderListHtml = () => {
-    if (!passes.length) {
-      return `<div class="empty-state" style="padding:18px 8px">
-        ${tile('ShoppingBasket')}
-        <h3>No pickup orders yet</h3>
-        <p>Reserve an item from any nearby shop in Find Stock or enter a pickup code above to track live seller confirmation.</p>
+  const renderTrackedCard = () => {
+    const host = dialog.querySelector('#tracked-order-result');
+    if (!host) return;
+    if (!trackedOrder) {
+      host.innerHTML = `<div class="track-placeholder">
+        ${icon('ShoppingBasket')}
+        <p>Enter your <strong>Pickup Code</strong> (e.g. <code>NS-4821</code> or <code>4821</code>) to check live whether the seller has accepted, completed, or restocked your reservation.</p>
       </div>`;
+      return;
     }
-    return `<div class="my-orders-list">
-      ${passes.map(order => {
-        const gmaps = mapUrlForOrder(order);
-        return `<div class="my-order-card" data-pass-code="${safe(order.code)}">
-          <div class="my-order-top">
-            <span class="order-code">${safe(order.code)}</span>
-            <strong>${safe(order.productName)} × ${order.quantity}</strong>
-            <span class="my-order-price">${money(order.totalPrice)}</span>
-          </div>
-          <small class="my-order-shop">${safe(order.shopName)} · ${safe(date(order.createdAt))}</small>
-          <div class="my-order-live">${statusStepHtml(order)}</div>
-          <div class="my-order-actions">
-            <button type="button" class="mini-pill" data-view-pass="${safe(order.code)}">Open pass</button>
-            ${gmaps ? `<a class="mini-pill" href="${safe(gmaps)}" target="_blank" rel="noopener noreferrer">${icon('ExternalLink')} Maps</a>` : ''}
-          </div>
-        </div>`;
-      }).join('')}
+    const gmaps = mapUrlForOrder(trackedOrder);
+    host.innerHTML = `<div class="my-order-card is-tracked">
+      <div class="my-order-top">
+        <span class="order-code">${safe(trackedOrder.code)}</span>
+        <strong>${safe(trackedOrder.productName)} × ${trackedOrder.quantity}</strong>
+        <span class="my-order-price">${money(trackedOrder.totalPrice)}</span>
+      </div>
+      <small class="my-order-shop">${safe(trackedOrder.shopName)} · Ordered by ${safe(trackedOrder.buyerName)} · ${safe(date(trackedOrder.createdAt))}</small>
+      <div class="my-order-live" id="tracked-order-live">${statusStepHtml(trackedOrder)}</div>
+      <div class="my-order-actions">
+        <button type="button" class="mini-pill" id="refresh-tracked-now">${icon('Clock3')} Refresh status</button>
+        ${gmaps ? `<a class="mini-pill" href="${safe(gmaps)}" target="_blank" rel="noopener noreferrer">${icon('ExternalLink')} Navigate in Google Maps</a>` : ''}
+      </div>
     </div>`;
+    host.querySelector('#refresh-tracked-now')?.addEventListener('click', () => lookupCode(trackedOrder.code, false));
+  };
+
+  const renderRecentChips = () => {
+    const box = dialog.querySelector('#recent-codes-row');
+    if (!box) return;
+    if (!recentCodes.length) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = `<span class="recent-codes-label">Recent on this device:</span>
+      ${recentCodes.slice(0, 5).map(code => `<button type="button" class="mini-pill" data-quick-code="${safe(code)}">${safe(code)}</button>`).join('')}
+      <button type="button" class="text-button recent-clear-btn" id="clear-recent-codes">Clear</button>`;
+    box.querySelectorAll('[data-quick-code]').forEach(btn => btn.addEventListener('click', () => {
+      const input = dialog.querySelector('#track-code-input');
+      if (input) input.value = btn.dataset.quickCode;
+      lookupCode(btn.dataset.quickCode);
+    }));
+    box.querySelector('#clear-recent-codes')?.addEventListener('click', () => {
+      try { localStorage.removeItem('nearstock-passes'); } catch {}
+      recentCodes = [];
+      updateHeaderOrdersBadge();
+      renderRecentChips();
+    });
+  };
+
+  const lookupCode = async (rawCode, silent = false) => {
+    const err = dialog.querySelector('#track-code-err');
+    const code = normalizePickupCode(rawCode);
+    if (err) err.hidden = true;
+    if (!code) return;
+    try {
+      const res = await api(query('order', {code}));
+      if (!res?.order) throw new Error('Pickup order not found.');
+      const prevStatus = trackedOrder?.code === res.order.code ? trackedOrder.status : null;
+      trackedOrder = res.order;
+      savePassLocally(trackedOrder);
+      recentCodes = getSavedPasses().map(o => o.code).filter(Boolean);
+      renderRecentChips();
+      renderTrackedCard();
+
+      if (prevStatus && prevStatus !== trackedOrder.status) {
+        if (trackedOrder.status === 'accepted') notify(`Order ${trackedOrder.code} accepted by ${trackedOrder.shopName}! Ready for pickup.`);
+        else if (trackedOrder.status === 'picked_up') notify(`Order ${trackedOrder.code} marked completed!`);
+        else if (trackedOrder.status === 'cancelled') notify(`Order ${trackedOrder.code} was cancelled — stock restored.`);
+        else if (trackedOrder.status === 'expired') notify(`Order ${trackedOrder.code} expired — stock automatically restored.`);
+      }
+
+      stopPolling();
+      if (trackedOrder.status === 'reserved' || trackedOrder.status === 'accepted') {
+        pollTimer = setInterval(() => lookupCode(trackedOrder.code, true), 4000);
+        tickTimer = setInterval(() => {
+          const live = dialog.querySelector('#tracked-order-live');
+          if (live && trackedOrder?.status === 'reserved') live.innerHTML = statusStepHtml(trackedOrder);
+        }, 1000);
+      }
+    } catch (error) {
+      if (!silent && err) {
+        err.textContent = error.message || 'No pickup order found with that code.';
+        err.hidden = false;
+      }
+    }
   };
 
   dialog.innerHTML = `<div class="dialog-head">
-      <h2 id="dialog-title">My Pickup Orders</h2>
+      <h2 id="dialog-title">Track Pickup Order</h2>
       <button class="icon-button" type="button" data-dismiss aria-label="Close">${icon('X')}</button>
     </div>
     <div class="dialog-body">
       <form class="track-code-form" id="track-code-form">
         <div class="input-wrap">${icon('Search')}
-          <input id="track-code-input" maxlength="20" placeholder="Track any pickup code (e.g. NS-4821)…" aria-label="Pickup code">
+          <input id="track-code-input" maxlength="20" placeholder="Enter pickup code (e.g. NS-4821 or 4821)…" aria-label="Pickup code" required>
         </div>
-        <button type="submit" class="primary">Track</button>
+        <button type="submit" class="primary">Check status</button>
       </form>
+      <div class="recent-codes-row" id="recent-codes-row" hidden></div>
       <p class="inline-message" id="track-code-err" role="alert" hidden></p>
-      <div id="my-orders-body">${renderListHtml()}</div>
+      <div id="tracked-order-result"></div>
     </div>`;
 
-  const bindCardClicks = () => {
-    dialog.querySelectorAll('[data-view-pass]').forEach(btn => btn.addEventListener('click', () => {
-      const found = passes.find(o => o.code === btn.dataset.viewPass);
-      if (found) {
-        stopPolling();
-        showPickupPassModal(found, null, mapUrlForOrder(found));
-      }
-    }));
-  };
-  bindCardClicks();
-
-  const syncAll = async () => {
-    const codes = passes.map(p => p.code).filter(Boolean);
-    if (!codes.length) return;
-    try {
-      const res = await api(query('order', {codes: codes.join(',')}));
-      if (!Array.isArray(res?.orders)) return;
-      const byCode = new Map(res.orders.map(o => [o.code, o]));
-      let changed = false;
-      passes = passes.map(p => {
-        const fresh = byCode.get(p.code);
-        if (fresh) {
-          if (fresh.status !== p.status) {
-            changed = true;
-            if (fresh.status === 'accepted') notify(`Order ${fresh.code} accepted by ${fresh.shopName}!`);
-            else if (fresh.status === 'expired') notify(`Order ${fresh.code} expired — stock restored.`);
-          }
-          return fresh;
-        }
-        return p;
-      });
-      try { localStorage.setItem('nearstock-passes', JSON.stringify(passes.slice(0, 12))); } catch {}
-      updateHeaderOrdersBadge();
-      const bodyEl = dialog.querySelector('#my-orders-body');
-      if (bodyEl) {
-        bodyEl.innerHTML = renderListHtml();
-        bindCardClicks();
-      }
-      if (changed && document.querySelector('#buyer-search')) {
-        document.querySelector('#buyer-search').requestSubmit?.();
-      }
-    } catch {}
-  };
-
-  dialog.querySelector('#track-code-form')?.addEventListener('submit', async event => {
+  dialog.querySelector('#track-code-form')?.addEventListener('submit', event => {
     event.preventDefault();
-    const input = dialog.querySelector('#track-code-input');
-    const err = dialog.querySelector('#track-code-err');
-    const code = input.value.trim().toUpperCase();
-    err.hidden = true;
-    if (!code) return;
-    try {
-      const res = await api(query('order', {code}));
-      if (res?.order) {
-        savePassLocally(res.order);
-        passes = getSavedPasses();
-        input.value = '';
-        stopPolling();
-        showPickupPassModal(res.order, null, mapUrlForOrder(res.order));
-      }
-    } catch (error) {
-      err.textContent = error.message;
-      err.hidden = false;
-    }
+    lookupCode(dialog.querySelector('#track-code-input').value);
   });
-
   dialog.querySelectorAll('[data-dismiss]').forEach(btn => btn.addEventListener('click', () => dialog.close()));
+  renderRecentChips();
+  renderTrackedCard();
   if (!dialog.open) dialog.showModal();
-
-  syncAll();
-  pollTimer = setInterval(syncAll, 4000);
-  tickTimer = setInterval(() => {
-    const bodyEl = dialog.querySelector('#my-orders-body');
-    if (bodyEl && passes.some(o => o.status === 'reserved')) {
-      bodyEl.innerHTML = renderListHtml();
-      bindCardClicks();
-    }
-  }, 1000);
+  dialog.querySelector('#track-code-input')?.focus();
 
   const onClose = () => {
     stopPolling();
@@ -2505,8 +2504,8 @@ function renderHeader(role) {
   const dark = isDarkMode();
   if (!header.querySelector('#theme-toggle')) {
     header.innerHTML = `<span class="location-pill">${icon('MapPin')} ${safe(data.neighborhood)}</span>
-      <button type="button" class="header-orders-btn" id="header-orders-btn" title="Track live status of your pickup reservations">
-        ${icon('ShoppingBasket')} <span>Orders</span> <span class="header-orders-badge" id="header-orders-badge" hidden>0</span>
+      <button type="button" class="header-orders-btn" id="header-orders-btn" title="Enter your pickup code to check live order status">
+        ${icon('ShoppingBasket')} <span>Track Order</span> <span class="header-orders-badge" id="header-orders-badge" hidden>0</span>
       </button>
       <button type="button" class="theme-toggle" id="theme-toggle"
         aria-label="${dark ? 'Switch to light mode' : 'Switch to dark mode'}"
