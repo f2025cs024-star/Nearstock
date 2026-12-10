@@ -1041,6 +1041,25 @@ export async function GET(request) {
       return jsonResponse({orders});
     }
 
+    if (route === 'order') {
+      const codesParam = url.searchParams.get('codes');
+      const allOrders = Array.isArray(localDelta.orders) ? localDelta.orders : [];
+      if (codesParam !== null) {
+        const wanted = codesParam.split(',').map(s => s.trim().toUpperCase()).filter(Boolean).slice(0, 20);
+        const found = [];
+        for (const code of wanted) {
+          const match = [...allOrders].reverse().find(o => String(o.code).toUpperCase() === code);
+          if (match) found.push(match);
+        }
+        return jsonResponse({orders: found});
+      }
+      const code = String(url.searchParams.get('code') ?? '').trim().toUpperCase();
+      if (!code) throw new Error('Enter a pickup code.');
+      const match = [...allOrders].reverse().find(o => String(o.code).toUpperCase() === code);
+      if (!match) throw new Error('Pickup order not found.');
+      return jsonResponse({order: match});
+    }
+
     return jsonResponse({error: 'Not found.'}, 404);
   } catch (error) {
     return jsonResponse({error: error.message || 'Invalid request.'}, 400);

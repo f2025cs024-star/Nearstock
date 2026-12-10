@@ -259,6 +259,30 @@ int main(int argc, char* argv[]) {
             return json{{"orders", list}};
         }));
 
+        server.Get("/api/order", handler([&](const auto& req) {
+            market.expireStaleOrders();
+            if (req.has_param("codes")) {
+                const auto raw = req.get_param_value("codes");
+                json list = json::array();
+                std::size_t pos = 0;
+                while (pos < raw.size()) {
+                    const auto comma = raw.find(',', pos);
+                    const auto code = raw.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+                    if (!code.empty()) {
+                        if (const auto found = market.findOrder(code)) list.push_back(toJson(*found));
+                    }
+                    if (comma == std::string::npos) break;
+                    pos = comma + 1;
+                }
+                return json{{"orders", list}};
+            }
+            const auto code = req.get_param_value("code");
+            if (code.empty()) throw std::invalid_argument("Enter a pickup code.");
+            const auto found = market.findOrder(code);
+            if (!found) throw std::invalid_argument("Pickup order not found.");
+            return json{{"order", toJson(*found)}};
+        }));
+
         server.Post("/api/order-status", handler([&](const auto& req) {
             const auto data = body(req);
             const auto res = market.updateOrderStatus(

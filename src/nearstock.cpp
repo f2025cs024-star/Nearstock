@@ -824,6 +824,13 @@ std::vector<PickupOrder> Market::shopOrders(int shop) const {
     return result;
 }
 
+std::optional<PickupOrder> Market::findOrder(const std::string& code) const {
+    for (auto it = orderQueue_.rbegin(); it != orderQueue_.rend(); ++it) {
+        if (it->code == code) return *it;
+    }
+    return std::nullopt;
+}
+
 PurchaseResult Market::updateOrderStatus(const std::string& code, const std::string& status) {
     expireStaleOrders();
     if (status != "accepted" && status != "picked_up" && status != "cancelled") {

@@ -1845,6 +1845,300 @@ async function loadSeller(id, version, silent = false) {
   }
 }
 
+function getSavedPasses() {
+  try {
+    const list = JSON.parse(localStorage.getItem('nearstock-passes') || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePassLocally(order) {
+  if (!order?.code) return;
+  const list = [order, ...getSavedPasses().filter(o => o.code !== order.code)].slice(0, 12);
+  try { localStorage.setItem('nearstock-passes', JSON.stringify(list)); } catch {}
+  updateHeaderOrdersBadge();
+}
+
+function updateHeaderOrdersBadge() {
+  const badge = document.querySelector('#header-orders-badge');
+  if (!badge) return;
+  const activeCount = getSavedPasses().filter(o => o.status === 'reserved' || o.status === 'accepted').length;
+  badge.textContent = String(activeCount);
+  badge.hidden = activeCount === 0;
+}
+
+function statusStepHtml(order) {
+  const s = order.status;
+  const isTerminalFail = s === 'cancelled' || s === 'expired';
+  const step2Done = s === 'accepted' || s === 'picked_up';
+  const step3Done = s === 'picked_up';
+  const leftSec = s === 'reserved' && order.expiresAt
+    ? Math.max(0, Math.ceil((Date.parse(order.expiresAt) - Date.now()) / 1000))
+    : 0;
+  const timerStr = `${Math.floor(leftSec / 60)}m ${String(leftSec % 60).padStart(2, '0')}s`;
+
+  const bannerClass = s === 'accepted' || s === 'picked_up' ? 'ok' : isTerminalFail ? 'fail' : 'wait';
+  const bannerTitle = s === 'accepted'
+    ? 'Accepted by seller — Ready for pickup!'
+    : s === 'picked_up'
+      ? 'Completed — Order picked up'
+      : s === 'cancelled'
+        ? 'Cancelled by seller — Stock restored'
+        : s === 'expired'
+          ? 'Expired (seller did not accept in time) — Stock restored'
+          : `Waiting for seller to accept · ${timerStr} left`;
+
+  return `
+    <div class="live-status-banner ${bannerClass}">
+      <span class="live-pulse-dot"></span>
+      <span>${safe(bannerTitle)}</span>
+    </div>
+    ${!isTerminalFail ? `<div class="order-steps" aria-label="Order progress">
+      <div class="order-step done"><span>1</span><small>Reserved</small></div>
+      <div class="order-step-line ${step2Done ? 'done' : ''}"></div>
+      <div class="order-step ${step2Done ? 'done' : 'active'}"><span>2</span><small>${step2Done ? 'Accepted' : 'Awaiting'}</small></div>
+      <div class="order-step-line ${step3Done ? 'done' : ''}"></div>
+      <div class="order-step ${step3Done ? 'done' : step2Done ? 'active' : ''}"><span>3</span><small>Picked up</small></div>
+    </div>` : ''}`;
+}
+
+function showPickupPassModal(initialOrder, remainingQuantity, gmapsUrl) {
+  let currentOrder = {...initialOrder};
+  let pollTimer = null;
+  let tickTimer = null;
+
+  const stopPolling = () => {
+    clearInterval(pollTimer);
+    clearInterval(tickTimer);
+    pollTimer = null;
+    tickTimer = null;
+  };
+
+  const renderPass = () => {
+    dialog.innerHTML = `<div class="dialog-head">
+        <h2 id="dialog-title">Live Pickup Pass</h2>
+        <button class="icon-button" type="button" data-dismiss aria-label="Close">${icon('X')}</button>
+      </div>
+      <div class="dialog-body">
+        <div id="live-pass-status">${statusStepHtml(currentOrder)}</div>
+        <div class="pickup-pass-card">
+          <span class="pickup-pass-label">SHOW THIS CODE AT COUNTER</span>
+          <div class="pickup-pass-code" id="pass-code-text">${safe(currentOrder.code)}</div>
+          <button type="button" class="mini-pill" id="copy-pass-code">${icon('Check')} Copy pickup code</button>
+        </div>
+        <div class="pickup-pass-details">
+          <div><span>Item</span><strong>${safe(currentOrder.productName)} × ${currentOrder.quantity}</strong></div>
+          <div><span>Shop</span><strong>${safe(currentOrder.shopName)}</strong></div>
+          <div><span>Total to pay</span><strong>${money(currentOrder.totalPrice)}</strong></div>
+          <div><span>Acceptance window</span><strong>${currentOrder.holdMinutes || 10} min (auto-restocks if unaccepted)</strong></div>
+          ${remainingQuantity !== null && remainingQuantity !== undefined
+            ? `<div><span>Live shelf stock</span><strong class="${remainingQuantity > 0 ? 'stock-ok' : 'stock-zero'}">${remainingQuantity > 0 ? `${remainingQuantity} left in stock` : '0 left — now Out of stock'}</strong></div>`
+            : ''}
+        </div>
+        <div class="dialog-actions">
+          <button class="secondary" type="button" id="open-all-passes">All my orders</button>
+          <button class="secondary" type="button" data-dismiss>Done</button>
+          ${gmapsUrl ? `<a class="primary" href="${safe(gmapsUrl)}" target="_blank" rel="noopener noreferrer">${icon('ExternalLink')} Navigate</a>` : ''}
+        </div>
+      </div>`;
+    dialog.querySelectorAll('[data-dismiss]').forEach(btn => btn.addEventListener('click', () => dialog.close()));
+    dialog.querySelector('#open-all-passes')?.addEventListener('click', () => {
+      stopPolling();
+      openMyOrdersModal();
+    });
+    dialog.querySelector('#copy-pass-code')?.addEventListener('click', async e => {
+      try {
+        await navigator.clipboard.writeText(currentOrder.code);
+        e.currentTarget.textContent = 'Copied!';
+      } catch {}
+    });
+  };
+
+  const refreshStatus = async () => {
+    try {
+      const res = await api(query('order', {code: currentOrder.code}));
+      if (!res?.order) return;
+      const prevStatus = currentOrder.status;
+      currentOrder = res.order;
+      savePassLocally(currentOrder);
+      const box = dialog.querySelector('#live-pass-status');
+      if (box) box.innerHTML = statusStepHtml(currentOrder);
+      if (prevStatus !== currentOrder.status) {
+        if (currentOrder.status === 'accepted') notify(`Order ${currentOrder.code} accepted by ${currentOrder.shopName}! Ready for pickup.`);
+        else if (currentOrder.status === 'picked_up') notify(`Order ${currentOrder.code} marked completed!`);
+        else if (currentOrder.status === 'cancelled') notify(`Order ${currentOrder.code} was cancelled by the seller and stock was restored.`);
+        else if (currentOrder.status === 'expired') notify(`Order ${currentOrder.code} expired — stock was automatically restored.`);
+      }
+      if (['picked_up', 'cancelled', 'expired'].includes(currentOrder.status)) stopPolling();
+    } catch {}
+  };
+
+  renderPass();
+  if (!dialog.open) dialog.showModal();
+
+  if (currentOrder.status === 'reserved' || currentOrder.status === 'accepted') {
+    pollTimer = setInterval(refreshStatus, 4000);
+    tickTimer = setInterval(() => {
+      const box = dialog.querySelector('#live-pass-status');
+      if (box && currentOrder.status === 'reserved') box.innerHTML = statusStepHtml(currentOrder);
+    }, 1000);
+  }
+  const onClose = () => {
+    stopPolling();
+    dialog.removeEventListener('close', onClose);
+  };
+  dialog.addEventListener('close', onClose);
+}
+
+function openMyOrdersModal() {
+  let pollTimer = null;
+  let tickTimer = null;
+  let passes = getSavedPasses();
+
+  const stopPolling = () => {
+    clearInterval(pollTimer);
+    clearInterval(tickTimer);
+    pollTimer = null;
+    tickTimer = null;
+  };
+
+  const mapUrlForOrder = order => {
+    const shopObj = data?.shops?.find(s => s.id === Number(order.shop));
+    const destNode = shopObj ? locationNode(shopObj.node) : null;
+    return destNode ? googleMapsDirectionsUrl(currentOriginFor(buyer.start), destNode, order.shopName) : '';
+  };
+
+  const renderListHtml = () => {
+    if (!passes.length) {
+      return `<div class="empty-state" style="padding:18px 8px">
+        ${tile('ShoppingBasket')}
+        <h3>No pickup orders yet</h3>
+        <p>Reserve an item from any nearby shop in Find Stock or enter a pickup code above to track live seller confirmation.</p>
+      </div>`;
+    }
+    return `<div class="my-orders-list">
+      ${passes.map(order => {
+        const gmaps = mapUrlForOrder(order);
+        return `<div class="my-order-card" data-pass-code="${safe(order.code)}">
+          <div class="my-order-top">
+            <span class="order-code">${safe(order.code)}</span>
+            <strong>${safe(order.productName)} × ${order.quantity}</strong>
+            <span class="my-order-price">${money(order.totalPrice)}</span>
+          </div>
+          <small class="my-order-shop">${safe(order.shopName)} · ${safe(date(order.createdAt))}</small>
+          <div class="my-order-live">${statusStepHtml(order)}</div>
+          <div class="my-order-actions">
+            <button type="button" class="mini-pill" data-view-pass="${safe(order.code)}">Open pass</button>
+            ${gmaps ? `<a class="mini-pill" href="${safe(gmaps)}" target="_blank" rel="noopener noreferrer">${icon('ExternalLink')} Maps</a>` : ''}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  };
+
+  dialog.innerHTML = `<div class="dialog-head">
+      <h2 id="dialog-title">My Pickup Orders</h2>
+      <button class="icon-button" type="button" data-dismiss aria-label="Close">${icon('X')}</button>
+    </div>
+    <div class="dialog-body">
+      <form class="track-code-form" id="track-code-form">
+        <div class="input-wrap">${icon('Search')}
+          <input id="track-code-input" maxlength="20" placeholder="Track any pickup code (e.g. NS-4821)…" aria-label="Pickup code">
+        </div>
+        <button type="submit" class="primary">Track</button>
+      </form>
+      <p class="inline-message" id="track-code-err" role="alert" hidden></p>
+      <div id="my-orders-body">${renderListHtml()}</div>
+    </div>`;
+
+  const bindCardClicks = () => {
+    dialog.querySelectorAll('[data-view-pass]').forEach(btn => btn.addEventListener('click', () => {
+      const found = passes.find(o => o.code === btn.dataset.viewPass);
+      if (found) {
+        stopPolling();
+        showPickupPassModal(found, null, mapUrlForOrder(found));
+      }
+    }));
+  };
+  bindCardClicks();
+
+  const syncAll = async () => {
+    const codes = passes.map(p => p.code).filter(Boolean);
+    if (!codes.length) return;
+    try {
+      const res = await api(query('order', {codes: codes.join(',')}));
+      if (!Array.isArray(res?.orders)) return;
+      const byCode = new Map(res.orders.map(o => [o.code, o]));
+      let changed = false;
+      passes = passes.map(p => {
+        const fresh = byCode.get(p.code);
+        if (fresh) {
+          if (fresh.status !== p.status) {
+            changed = true;
+            if (fresh.status === 'accepted') notify(`Order ${fresh.code} accepted by ${fresh.shopName}!`);
+            else if (fresh.status === 'expired') notify(`Order ${fresh.code} expired — stock restored.`);
+          }
+          return fresh;
+        }
+        return p;
+      });
+      try { localStorage.setItem('nearstock-passes', JSON.stringify(passes.slice(0, 12))); } catch {}
+      updateHeaderOrdersBadge();
+      const bodyEl = dialog.querySelector('#my-orders-body');
+      if (bodyEl) {
+        bodyEl.innerHTML = renderListHtml();
+        bindCardClicks();
+      }
+      if (changed && document.querySelector('#buyer-search')) {
+        document.querySelector('#buyer-search').requestSubmit?.();
+      }
+    } catch {}
+  };
+
+  dialog.querySelector('#track-code-form')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const input = dialog.querySelector('#track-code-input');
+    const err = dialog.querySelector('#track-code-err');
+    const code = input.value.trim().toUpperCase();
+    err.hidden = true;
+    if (!code) return;
+    try {
+      const res = await api(query('order', {code}));
+      if (res?.order) {
+        savePassLocally(res.order);
+        passes = getSavedPasses();
+        input.value = '';
+        stopPolling();
+        showPickupPassModal(res.order, null, mapUrlForOrder(res.order));
+      }
+    } catch (error) {
+      err.textContent = error.message;
+      err.hidden = false;
+    }
+  });
+
+  dialog.querySelectorAll('[data-dismiss]').forEach(btn => btn.addEventListener('click', () => dialog.close()));
+  if (!dialog.open) dialog.showModal();
+
+  syncAll();
+  pollTimer = setInterval(syncAll, 4000);
+  tickTimer = setInterval(() => {
+    const bodyEl = dialog.querySelector('#my-orders-body');
+    if (bodyEl && passes.some(o => o.status === 'reserved')) {
+      bodyEl.innerHTML = renderListHtml();
+      bindCardClicks();
+    }
+  }, 1000);
+
+  const onClose = () => {
+    stopPolling();
+    dialog.removeEventListener('close', onClose);
+  };
+  dialog.addEventListener('close', onClose);
+}
+
 function openPurchaseModal(match, product, startId) {
   const {shop, listing} = match;
   const maxQty = Math.max(1, Number(listing.quantity) || 1);
@@ -1939,48 +2233,14 @@ function openPurchaseModal(match, product, startId) {
         holdMinutes,
       });
       const {order, remainingQuantity} = res;
-      // Save recent pickup pass locally for convenience
-      try {
-        const recent = JSON.parse(localStorage.getItem('nearstock-passes') || '[]');
-        localStorage.setItem('nearstock-passes', JSON.stringify([order, ...recent].slice(0, 10)));
-      } catch {}
-
-      // Show live Pickup Pass receipt inside modal
-      dialog.innerHTML = `<div class="dialog-head">
-          <h2 id="dialog-title">Pickup Pass Confirmed</h2>
-          <button class="icon-button" type="button" data-dismiss aria-label="Close">${icon('X')}</button>
-        </div>
-        <div class="dialog-body">
-          <div class="pickup-pass-card">
-            <span class="pickup-pass-label">SHOW THIS CODE AT COUNTER</span>
-            <div class="pickup-pass-code" id="pass-code-text">${safe(order.code)}</div>
-            <button type="button" class="mini-pill" id="copy-pass-code">${icon('Check')} Copy pickup code</button>
-          </div>
-          <div class="pickup-pass-details">
-            <div><span>Item</span><strong>${safe(order.productName)} × ${order.quantity}</strong></div>
-            <div><span>Shop</span><strong>${safe(order.shopName)}</strong></div>
-            <div><span>Total to pay</span><strong>${money(order.totalPrice)}</strong></div>
-            <div><span>Acceptance window</span><strong>${order.holdMinutes || 10} min (auto-restocks if unaccepted)</strong></div>
-            <div><span>Live shelf stock</span><strong class="${remainingQuantity > 0 ? 'stock-ok' : 'stock-zero'}">${remainingQuantity > 0 ? `${remainingQuantity} left in stock` : '0 left — now Out of stock'}</strong></div>
-          </div>
-          <div class="dialog-actions">
-            <button class="secondary" type="button" data-dismiss>Done</button>
-            ${gmapsUrl ? `<a class="primary" href="${safe(gmapsUrl)}" target="_blank" rel="noopener noreferrer">${icon('ExternalLink')} Navigate in Google Maps</a>` : ''}
-          </div>
-        </div>`;
-      dialog.querySelectorAll('[data-dismiss]').forEach(btn => btn.addEventListener('click', () => dialog.close()));
-      dialog.querySelector('#copy-pass-code')?.addEventListener('click', async e => {
-        try {
-          await navigator.clipboard.writeText(order.code);
-          e.currentTarget.textContent = 'Copied!';
-        } catch {}
-      });
+      savePassLocally(order);
+      showPickupPassModal(order, remainingQuantity, gmapsUrl);
 
       // Immediately re-run live Buyer search so cards reflect the deducted stock (or reroute if 0!)
       document.querySelector('#buyer-search')?.requestSubmit?.();
       notify(remainingQuantity === 0
         ? `Reserved ${order.code}! Last unit bought — shop automatically marked Out of stock.`
-        : `Reserved ${order.code}! Live stock updated (${remainingQuantity} left).`);
+        : `Reserved ${order.code}! Waiting for seller to accept (live status updates automatically).`);
     } catch (error) {
       errEl.textContent = error.message;
       errEl.hidden = false;
@@ -2245,13 +2505,18 @@ function renderHeader(role) {
   const dark = isDarkMode();
   if (!header.querySelector('#theme-toggle')) {
     header.innerHTML = `<span class="location-pill">${icon('MapPin')} ${safe(data.neighborhood)}</span>
+      <button type="button" class="header-orders-btn" id="header-orders-btn" title="Track live status of your pickup reservations">
+        ${icon('ShoppingBasket')} <span>Orders</span> <span class="header-orders-badge" id="header-orders-badge" hidden>0</span>
+      </button>
       <button type="button" class="theme-toggle" id="theme-toggle"
         aria-label="${dark ? 'Switch to light mode' : 'Switch to dark mode'}"
         title="${dark ? 'Switch to light mode' : 'Switch to dark mode'}">
         ${icon(dark ? 'Sun' : 'Moon')}
       </button>`;
+    document.querySelector('#header-orders-btn').addEventListener('click', openMyOrdersModal);
     document.querySelector('#theme-toggle').addEventListener('click', toggleTheme);
   }
+  updateHeaderOrdersBadge();
 }
 
 function renderRoute(focus = false) {

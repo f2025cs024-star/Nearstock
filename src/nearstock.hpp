@@ -227,6 +227,7 @@ public:
     int expireStaleOrders();
     PurchaseResult purchaseProduct(int shop, int product, int quantity, std::string buyerName, int holdMinutes = 10);
     std::vector<PickupOrder> shopOrders(int shop) const;
+    std::optional<PickupOrder> findOrder(const std::string& code) const;
     PurchaseResult updateOrderStatus(const std::string& code, const std::string& status);
 
 private:

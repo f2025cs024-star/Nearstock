@@ -166,6 +166,19 @@ svg:not(.leaflet-zoom-animated){width:18px;height:18px;display:block;flex:none}
   font-size:12px;font-weight:700;white-space:nowrap;
 }
 .location-pill svg{width:14px;height:14px}
+.header-orders-btn{
+  display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:999px;
+  border:1px solid var(--line);background:var(--paper);color:var(--ink);
+  font-size:12px;font-weight:700;white-space:nowrap;
+  transition:transform .2s var(--ease-out),border-color .2s,background .2s,color .2s;
+}
+.header-orders-btn:hover{transform:translateY(-1px);border-color:var(--green);background:var(--green-soft);color:var(--green)}
+.header-orders-btn svg{width:14px;height:14px;color:var(--green)}
+.header-orders-badge{
+  display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;
+  background:var(--green);color:#fff;font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;
+}
+[data-theme="dark"] .header-orders-badge{color:#042016}
 .theme-toggle{
   display:grid;place-items:center;width:36px;height:36px;border-radius:999px;
   border:1px solid var(--line);background:var(--paper);color:var(--ink);
@@ -774,6 +787,47 @@ select{appearance:none;padding-right:28px;cursor:pointer}
 .pickup-pass-details span{color:var(--muted)}
 .pickup-pass-details .stock-ok{color:var(--green)}
 .pickup-pass-details .stock-zero{color:var(--terracotta)}
+
+/* Buyer Live Status Banner, Stepper & My Orders Tracker */
+.live-status-banner{
+  display:flex;align-items:center;gap:9px;padding:10px 13px;border-radius:12px;
+  font-size:12.5px;font-weight:800;line-height:1.35;
+}
+.live-status-banner.wait{background:var(--amber-soft);color:var(--amber);border:1px solid rgba(180,105,16,0.22)}
+.live-status-banner.ok{background:var(--green-soft);color:var(--green);border:1px solid rgba(15,107,86,0.25)}
+.live-status-banner.fail{background:var(--terracotta-soft);color:var(--terracotta);border:1px solid rgba(201,84,52,0.25)}
+.live-pulse-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none;animation:calmPulse 1.8s ease-in-out infinite}
+.live-status-banner.fail .live-pulse-dot{animation:none}
+.order-steps{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  padding:10px 6px 4px;
+}
+.order-step{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:64px}
+.order-step span{
+  width:24px;height:24px;border-radius:50%;display:grid;place-items:center;
+  font-size:11px;font-weight:800;background:var(--bg-subtle);color:var(--muted);border:1.5px solid var(--line);
+}
+.order-step small{font-size:10.5px;font-weight:700;color:var(--muted)}
+.order-step.active span{border-color:var(--amber);color:var(--amber);background:var(--amber-soft)}
+.order-step.active small{color:var(--amber)}
+.order-step.done span{border-color:var(--green);background:var(--green);color:#fff}
+[data-theme="dark"] .order-step.done span{color:#042016}
+.order-step.done small{color:var(--green)}
+.order-step-line{flex:1;height:2px;background:var(--line);margin-bottom:16px;border-radius:999px}
+.order-step-line.done{background:var(--green)}
+
+.track-code-form{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.track-code-form .primary{min-height:39px;padding:0 15px}
+.my-orders-list{display:grid;gap:10px;max-height:52dvh;overflow-y:auto;padding-right:2px}
+.my-order-card{
+  padding:12px 14px;border-radius:14px;background:var(--paper);border:1px solid var(--line);
+  display:grid;gap:8px;
+}
+.my-order-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.my-order-top strong{font-size:13.5px;font-family:var(--display);flex:1;min-width:120px}
+.my-order-price{font-size:13px;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums}
+.my-order-shop{font-size:11.5px;color:var(--muted)}
+.my-order-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
 /* Seller Hub Live Pickup Orders Queue */
 .orders-panel{
