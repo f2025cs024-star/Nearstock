@@ -242,7 +242,7 @@ int main(int argc, char* argv[]) {
         server.Post("/api/purchase", handler([&](const auto& req) {
             const auto data = body(req);
             const int holdMinutes = data.contains("holdMinutes") && !data.at("holdMinutes").is_null()
-                ? bodyInt(data.at("holdMinutes"), "hold duration", 1, 120) : 30;
+                ? bodyInt(data.at("holdMinutes"), "hold duration", 1, 120) : 10;
             const auto res = market.purchaseProduct(
                 bodyInt(data.at("shop"), "shop", 1, 1000000),
                 bodyInt(data.at("product"), "product", 1, 1000000),

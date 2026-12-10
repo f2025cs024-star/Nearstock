@@ -1884,9 +1884,9 @@ function openPurchaseModal(match, product, startId) {
           <label for="hold-minutes">Seller acceptance window</label>
           <div class="input-wrap">
             <select id="hold-minutes" name="holdMinutes">
-              <option value="30" selected>30 min (Standard)</option>
-              <option value="15">15 min</option>
+              <option value="10" selected>10 min (Standard)</option>
               <option value="5">5 min</option>
+              <option value="2">2 min</option>
               <option value="1">1 min (Quick demo)</option>
             </select><span class="select-chevron">${icon('ChevronDown')}</span>
           </div>
@@ -1930,7 +1930,7 @@ function openPurchaseModal(match, product, startId) {
     submitBtn.disabled = true;
     try {
       const buyerName = dialog.querySelector('#buyer-name').value.trim();
-      const holdMinutes = Number(dialog.querySelector('#hold-minutes')?.value || 30);
+      const holdMinutes = Number(dialog.querySelector('#hold-minutes')?.value || 10);
       const res = await write('purchase', {
         shop: shop.id,
         product: product.id,
@@ -1960,7 +1960,7 @@ function openPurchaseModal(match, product, startId) {
             <div><span>Item</span><strong>${safe(order.productName)} × ${order.quantity}</strong></div>
             <div><span>Shop</span><strong>${safe(order.shopName)}</strong></div>
             <div><span>Total to pay</span><strong>${money(order.totalPrice)}</strong></div>
-            <div><span>Acceptance window</span><strong>${order.holdMinutes || 30} min (auto-restocks if unaccepted)</strong></div>
+            <div><span>Acceptance window</span><strong>${order.holdMinutes || 10} min (auto-restocks if unaccepted)</strong></div>
             <div><span>Live shelf stock</span><strong class="${remainingQuantity > 0 ? 'stock-ok' : 'stock-zero'}">${remainingQuantity > 0 ? `${remainingQuantity} left in stock` : '0 left — now Out of stock'}</strong></div>
           </div>
           <div class="dialog-actions">

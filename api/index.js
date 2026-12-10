@@ -681,7 +681,7 @@ async function expireStaleOrders(market, delta) {
     if (order.status !== 'reserved') continue;
     const expMs = order.expiresAt
       ? Date.parse(order.expiresAt)
-      : (Date.parse(order.createdAt || '') + (Number(order.holdMinutes) || 30) * 60000);
+      : (Date.parse(order.createdAt || '') + (Number(order.holdMinutes) || 10) * 60000);
     if (!Number.isFinite(expMs) || nowMs < expMs) continue;
 
     const prodId = Number(order.product);
@@ -1123,7 +1123,7 @@ export async function POST(request) {
       const quantity = parseIntParam(data.quantity, 'quantity', 1, 500);
       const holdMinutes = data.holdMinutes !== undefined && data.holdMinutes !== null
         ? parseIntParam(data.holdMinutes, 'hold duration', 1, 120)
-        : 30;
+        : 10;
       const shop = market.shops.get(shopId);
       const product = market.products.get(productId);
       if (!shop) throw new Error('Shop not found.');

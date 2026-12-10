@@ -755,7 +755,7 @@ PurchaseResult Market::purchaseProduct(int shop, int product, int quantity, std:
     if (!state_.shops.count(shop)) throw std::invalid_argument("Shop not found.");
     if (!state_.products.count(product)) throw std::invalid_argument("Product not found.");
     if (quantity < 1 || quantity > 500) throw std::invalid_argument("Enter a quantity between 1 and 500.");
-    if (holdMinutes < 1 || holdMinutes > 120) holdMinutes = 30;
+    if (holdMinutes < 1 || holdMinutes > 120) holdMinutes = 10;
     if (!state_.byProduct.count(product) || !state_.byProduct.at(product).count(shop)) {
         throw std::invalid_argument("This product is not listed at this shop.");
     }

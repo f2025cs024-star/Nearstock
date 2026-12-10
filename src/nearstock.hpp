@@ -59,7 +59,7 @@ struct PickupOrder {
     std::string status; // "reserved" | "accepted" | "picked_up" | "cancelled" | "expired"
     std::string createdAt;
     std::string expiresAt;
-    int holdMinutes = 30;
+    int holdMinutes = 10;
     std::time_t expiresEpoch = 0;
 };
 
@@ -225,7 +225,7 @@ public:
                         std::optional<int> quantity, int price);
     void removeListing(int shop, int product);
     int expireStaleOrders();
-    PurchaseResult purchaseProduct(int shop, int product, int quantity, std::string buyerName, int holdMinutes = 30);
+    PurchaseResult purchaseProduct(int shop, int product, int quantity, std::string buyerName, int holdMinutes = 10);
     std::vector<PickupOrder> shopOrders(int shop) const;
     PurchaseResult updateOrderStatus(const std::string& code, const std::string& status);
 
