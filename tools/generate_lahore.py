@@ -257,26 +257,51 @@ def generate(recalibrate=False):
         reported = "" if quantity < 0 else f"2026-12-09T{rng.randint(8, 15):02d}:{rng.randint(0, 59):02d}:00Z"
         listings[shop, product] = [quantity, price * 100, reported]
 
-    # Differentiated store inventories per area so each of the 3 local shops has distinct products
-    # while sharing core everyday essentials (different prices/quantities) so users compare & choose!
-    common_essentials = {
+    # Strict, realistic category mapping per shop type across all 34 Lahore neighborhoods:
+    # - Shop 1 (General Store / Superstore): everyday groceries, household, cleaning, personal care,
+    #   kitchen, baby care, OTC first aid, basic stationery/pet/batteries, and common dairy/produce staples.
+    # - Shop 2 (Fresh Fruit & Mart / Superstore): fresh produce, meat & poultry, dairy & eggs, and groceries.
+    # - Shop 3 (Specialty Shop): STRICTLY carries only its own authentic specialty department(s)
+    #   (e.g. Hardware & Electric NEVER sells medicines, food, or pet food; Pet Shops NEVER sell hardware or medicines).
+    common_grocery_staples = {
         products[name] for name in (
             "Milk", "Bread", "Eggs", "Soap", "Onion", "Potato", "Tomato",
             "Rice", "Flour", "Sugar", "Salt", "Cooking Oil", "Black Tea",
-            "Drinking Water", "AA Batteries", "Toothpaste", "Shampoo",
+            "Drinking Water", "Toothpaste", "Shampoo",
             "Laundry Detergent", "Dishwashing Liquid",
         ) if name in products
     }
-    corner_categories = ["Household", "Personal care", "Home cleaning", "Groceries"]
-    pantry_categories = ["Fresh produce", "Meat & poultry", "Dairy & eggs", "Baby care"]
-    specialty_categories = ["Stationery", "Electronics", "Hardware", "First aid", "Kitchen", "Pet supplies"]
-
-    corner_base = {pid for cat in corner_categories for pid in by_category[cat]} | common_essentials
-    pantry_base = {pid for cat in pantry_categories for pid in by_category[cat]} | common_essentials
-    specialty_base = {pid for cat in specialty_categories for pid in by_category[cat]} | {
-        products[name] for name in ("AA Batteries", "AAA Batteries", "LED Bulb", "Soap", "First Aid Kit", "Milk")
-        if name in products
+    electrical_household = {
+        products[name] for name in (
+            "AA Batteries", "AAA Batteries", "LED Bulb", "Extension Cord", "Flashlight", "Torch",
+        ) if name in products
     }
+
+    specialty_allowed_categories = {
+        "Hardware": ["Hardware", "Electronics"],
+        "Electronics": ["Electronics"],
+        "First aid": ["First aid", "Personal care", "Baby care"],
+        "Personal care": ["Personal care", "First aid", "Baby care"],
+        "Baby care": ["Baby care", "Personal care", "First aid"],
+        "Stationery": ["Stationery"],
+        "Pet supplies": ["Pet supplies"],
+        "Fresh produce": ["Fresh produce"],
+        "Dairy & eggs": ["Dairy & eggs"],
+        "Kitchen": ["Kitchen", "Household", "Home cleaning"],
+        "Home cleaning": ["Home cleaning", "Household"],
+        "Household": ["Household", "Kitchen", "Home cleaning"],
+        "Groceries": ["Groceries", "Dairy & eggs", "Home cleaning", "Personal care", "Household", "Kitchen"],
+    }
+
+    corner_categories = [
+        "Groceries", "Household", "Home cleaning", "Personal care",
+        "Kitchen", "Baby care", "First aid", "Stationery", "Pet supplies",
+        "Electronics", "Hardware",
+    ]
+    pantry_categories = ["Fresh produce", "Meat & poultry", "Dairy & eggs", "Groceries"]
+
+    corner_base = {pid for cat in corner_categories for pid in by_category[cat]} | common_grocery_staples
+    pantry_base = {pid for cat in pantry_categories for pid in by_category[cat]} | common_grocery_staples
 
     for index, locality in enumerate(localities):
         area = locality["area"]
@@ -342,17 +367,26 @@ def generate(recalibrate=False):
             ["shop", specialty, start + 3, specialty_name, "Demo Seller", "0300-000-0000", category],
         ])
 
-        # Stock each of the 3 shops within 500 m of this area
+        # Stock each of the 3 shops strictly with categories that fit that shop type!
         corner_items = set(corner_base)
         pantry_items = set(pantry_base)
-        specialty_items = set(specialty_base) | set(by_category[category])
+        spec_cats = specialty_allowed_categories.get(category, [category])
+        specialty_items = {pid for cat in spec_cats for pid in by_category[cat]}
+        if category in ("Hardware", "Electronics"):
+            specialty_items |= electrical_household
 
         for store, items in ((corner, corner_items), (pantry, pantry_items), (specialty, specialty_items)):
             for pid in sorted(items):
                 stock(store, pid)
 
-        # Guarantee that EVERY product in the catalog is IN STOCK at >= 1 shop within 500 m of this area!
-        area_stores = (corner, pantry, specialty)
+        # Guarantee every product is in stock at >= 1 REALISTIC local store within 500 m of this area!
+        # Never force an unrelated item into a specialty store or fruit mart.
+        store_allowed = {
+            corner: corner_items,
+            pantry: pantry_items,
+            specialty: specialty_items,
+        }
+        area_stores = (specialty, pantry, corner)
         for item in catalog:
             pid = item["id"]
             has_in_stock = any(
@@ -360,9 +394,8 @@ def generate(recalibrate=False):
                 for s in area_stores
             )
             if not has_in_stock:
-                # Choose the most fitting local store to restock
-                preferred = [s for s in area_stores if (s, pid) in listings]
-                target_store = preferred[0] if preferred else corner
+                eligible = [s for s in area_stores if pid in store_allowed[s]]
+                target_store = eligible[0] if eligible else corner
                 stock(target_store, pid, force_in_stock=True)
 
     for connector in read_table("connectors.csv"):
@@ -371,10 +404,11 @@ def generate(recalibrate=False):
         meters = network["connectors"][key]
         roads.append([centers[src], centers[dst], meters, connector["road"]])
 
-    # Demo highlight in Johar Town (default start): Al-Fatah Johar Town (shop 1) out of stock on AA Batteries,
-    # while Jalal Sons Johar Town (shop 2) & G1 Hardware & Electric Store (shop 3) within 500m have stock!
+    # Demo highlights in Johar Town (default start):
+    # - Shop 1 (Johar Town General Store): out of stock on AA Batteries so buyer sees fallback to G1 Hardware & Electric Store!
+    # - Shop 2 (Johar Town Fresh Fruit & Mart): fresh produce, milk, bread, eggs (NO batteries, NO medicines).
+    # - Shop 3 (G1 Hardware & Electric Store): strictly Hardware + Electronics + AA Batteries/LED Bulbs (NO food, NO medicines).
     stock(1, products["AA Batteries"], 0)
-    stock(2, products["AA Batteries"], 0)
     stock(3, products["AA Batteries"], 12)
     stock(1, products["Milk"], 18)
     stock(2, products["Milk"], 24)
@@ -382,7 +416,21 @@ def generate(recalibrate=False):
     stock(1, products["Soap"], 22)
     stock(2, products["Onion"], 30)
     stock(2, products["Potato"], 35)
-    stock(1, products["First Aid Kit"], 4)
+    stock(1, products["First Aid Kit"], 6)
+    if "Paracetamol" in products:
+        stock(1, products["Paracetamol"], 16)
+
+    # Strict cross-area integrity audit: ensure NO specialty shop carries unrelated categories!
+    shop_cat_by_id = {row[1]: row[6] for row in shops}
+    for (shop_id, pid) in listings:
+        scat = shop_cat_by_id[shop_id]
+        pcat = catalog[pid - 1]["category"]
+        if scat in specialty_allowed_categories:
+            allowed = set(specialty_allowed_categories[scat])
+            if scat in ("Hardware", "Electronics") and pid in electrical_household:
+                continue
+            if pcat not in allowed:
+                raise ValueError(f"Mismatch: shop {shop_id} ({scat}) should not stock {catalog[pid-1]['name']} ({pcat})")
 
     for item in catalog:
         product = item["id"]
