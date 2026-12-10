@@ -1236,7 +1236,7 @@ function renderInventory() {
         <div class="inv-card-foot">
           <span class="inv-card-time">${icon('Clock3')} ${listing.updated ? safe(date(listing.updated)) : 'Unconfirmed'}</span>
           <div class="inv-card-actions">
-            ${needsRestock ? `<button type="button" class="restock-btn" data-step="10" data-pid="${product.id}">+10 Restock</button>` : ''}
+            ${needsRestock ? `<button type="button" class="restock-btn" data-edit="${product.id}">Restock</button>` : ''}
             <button type="button" class="secondary" style="min-height:30px;padding:4px 10px;font-size:11.5px" data-edit="${product.id}">${icon('Pencil')} Edit</button>
           </div>
         </div>
@@ -1263,7 +1263,7 @@ function renderInventory() {
           <td role="cell" data-mobile-label="${listing.updated ? 'Updated' : ''}">${safe(date(listing.updated))}</td>
           <td role="cell">
             <div class="inv-card-actions" style="justify-content:flex-end">
-              ${needsRestock ? `<button type="button" class="restock-btn" data-step="10" data-pid="${product.id}">+10</button>` : ''}
+              ${needsRestock ? `<button type="button" class="restock-btn" data-edit="${product.id}">Restock</button>` : ''}
               <button type="button" class="secondary" style="min-height:32px;padding:5px 10px;font-size:12px" data-edit="${product.id}">${icon('Pencil')} Edit</button>
             </div>
           </td>
@@ -1482,8 +1482,7 @@ function renderSeller(skipHeroAnim = false) {
         </div>
       </div>
       <div class="restock-banner-actions">
-        <button type="button" class="secondary" id="banner-show-out">View sold out</button>
-        <button type="button" class="primary" id="banner-restock-all">${icon('RefreshCw')} Restock all (+10)</button>
+        <button type="button" class="primary" id="banner-show-out">${icon('RefreshCw')} Restock</button>
       </div>
     </section>` : ''}
 
@@ -1619,7 +1618,7 @@ function renderSeller(skipHeroAnim = false) {
         <div class="studio-toolbar-top">
           <div>
             <h2>Live Inventory</h2>
-            <p id="inv-showing-count">Showing ${rows.length} items · Use − / + or +10 Restock for instant updates</p>
+            <p id="inv-showing-count">Showing ${rows.length} items · Use − / + or Restock to update shelf quantities</p>
           </div>
           ${shop ? `<div class="studio-controls">
             <div class="input-wrap">${icon('Search')}<input id="inventory-search" type="search" aria-label="Filter inventory"
@@ -1718,27 +1717,13 @@ function renderSeller(skipHeroAnim = false) {
     seller.data = null;
     renderSellerLobby();
   });
-  document.querySelector('#banner-show-out')?.addEventListener('click', () => applyStatus('out'));
-  document.querySelector('#banner-restock-all')?.addEventListener('click', async event => {
-    const btn = event.currentTarget;
-    btn.disabled = true;
-    try {
-      for (const row of outRows) {
-        await write('inventory', {
-          shop: seller.shop,
-          product: row.product.id,
-          name: row.product.name,
-          category: row.product.category,
-          quantity: 10,
-          price: row.listing.price,
-        });
-      }
-      await loadSeller(seller.shop, navigation, true);
-      notify(`Restocked ${outRows.length} sold-out items (+10 each).`);
-    } catch (error) {
-      notify(error.message);
-      btn.disabled = false;
-    }
+  document.querySelector('#banner-show-out')?.addEventListener('click', () => {
+    seller.query = '';
+    seller.category = '';
+    applyStatus('out');
+    requestAnimationFrame(() => {
+      document.querySelector('.inventory-studio')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+    });
   });
   app.querySelectorAll('[data-quick-add]').forEach(btn => btn.addEventListener('click', async () => {
     const pid = Number(btn.dataset.quickAdd);
