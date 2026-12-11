@@ -582,7 +582,6 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
   const showTouchHint = () => {
     touchHint.classList.add('visible');
     clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => touchHint.classList.remove('visible'), 1400);
   };
   const hideTouchHint = () => {
     clearTimeout(hintTimer);
@@ -625,14 +624,17 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
     }
   }, {passive: false, capture: true});
 
-  mapEl.addEventListener('touchend', event => {
+  const onTouchRelease = event => {
     if (event.touches.length < 2) {
       map.dragging.disable();
     }
     if (event.touches.length === 0) {
       singleStart = null;
+      hideTouchHint();
     }
-  }, {passive: true, capture: true});
+  };
+  mapEl.addEventListener('touchend', onTouchRelease, {passive: true, capture: true});
+  mapEl.addEventListener('touchcancel', onTouchRelease, {passive: true, capture: true});
 
   // Smooth 2D trackpad panning (up/down/left/right) + snappy pinch-zoom & mouse-wheel zoom
   let isFullscreen = false;
