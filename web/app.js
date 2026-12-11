@@ -351,6 +351,7 @@ function renderHome(version) {
         <div class="dept-head-controls">
           <div class="dept-nav-btns" id="dept-nav-btns" ${activeHomeDept !== 'all' ? 'hidden' : ''}>
             <button type="button" class="icon-button" id="dept-prev" aria-label="Previous departments">${icon('ArrowLeft')}</button>
+            <button type="button" class="icon-button" id="dept-toggle" aria-label="Pause auto-glide" aria-pressed="false" title="Pause / Resume auto-glide">${icon('Pause')}</button>
             <button type="button" class="icon-button" id="dept-next" aria-label="Next departments">${icon('ArrowRight')}</button>
           </div>
           <a class="text-button" href="#buyer">Open live map ${icon('ArrowRight')}</a>
@@ -613,8 +614,11 @@ function renderHome(version) {
     let vel = 0;
     let dragging = false;
     let hovering = false;
+    let paused = false;
     let startX = 0;
+    let startY = 0;
     let lastX = 0;
+    let touchLocked = null; // 'x' | 'y' | null
     let rafId = 0;
     let lastTs = performance.now();
     let disposed = false;
@@ -632,6 +636,7 @@ function renderHome(version) {
     };
 
     const onDown = e => {
+      if (e.pointerType === 'touch') return; // handled by touch events for clean axis lock
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       dragging = true;
       catDragged = false;
@@ -641,7 +646,7 @@ function renderHome(version) {
       stage.classList.add('is-dragging');
     };
     const onMove = e => {
-      if (!dragging) return;
+      if (!dragging || e.pointerType === 'touch') return;
       const dx = e.clientX - lastX;
       lastX = e.clientX;
       if (Math.abs(e.clientX - startX) > 7) catDragged = true;
@@ -655,23 +660,85 @@ function renderHome(version) {
       stage.classList.remove('is-dragging');
       setTimeout(() => { catDragged = false; }, 60);
     };
+
+    // Smooth mobile touch swipe with horizontal/vertical axis lock
+    const onTouchStart = e => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      startX = t.clientX;
+      startY = t.clientY;
+      lastX = t.clientX;
+      touchLocked = null;
+      catDragged = false;
+      vel = 0;
+    };
+    const onTouchMove = e => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dxTotal = t.clientX - startX;
+      const dyTotal = t.clientY - startY;
+      if (!touchLocked && (Math.abs(dxTotal) > 6 || Math.abs(dyTotal) > 6)) {
+        touchLocked = Math.abs(dxTotal) >= Math.abs(dyTotal) ? 'x' : 'y';
+      }
+      if (touchLocked === 'x') {
+        e.preventDefault();
+        dragging = true;
+        catDragged = true;
+        const dx = t.clientX - lastX;
+        lastX = t.clientX;
+        offset -= dx;
+        vel = -dx * 0.92;
+        wrap();
+      }
+    };
+    const onTouchEnd = () => {
+      dragging = false;
+      touchLocked = null;
+      setTimeout(() => { catDragged = false; }, 60);
+    };
+
+    // Trackpad 2-finger horizontal swipe / Shift+Wheel works even when paused or hovering
+    const onWheel = e => {
+      const horiz = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
+      if (!horiz) return;
+      e.preventDefault();
+      offset += horiz * 1.1;
+      vel = horiz * 0.16;
+      wrap();
+    };
+
     const onEnter = () => { hovering = true; };
     const onLeave = () => { hovering = false; };
-    const nudge = dir => { vel += dir * 24; };
+    const nudge = dir => { vel += dir * 32; };
 
     const prevBtn = document.querySelector('#dept-prev');
     const nextBtn = document.querySelector('#dept-next');
+    const toggleBtn = document.querySelector('#dept-toggle');
     const onPrev = () => nudge(-1);
     const onNext = () => nudge(1);
+    const onToggle = () => {
+      paused = !paused;
+      if (toggleBtn) {
+        toggleBtn.innerHTML = icon(paused ? 'Play' : 'Pause');
+        toggleBtn.setAttribute('aria-pressed', String(paused));
+        toggleBtn.setAttribute('aria-label', paused ? 'Resume auto-glide' : 'Pause auto-glide');
+      }
+    };
 
     stage.addEventListener('pointerdown', onDown, { passive: true });
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerup', onUp, { passive: true });
     window.addEventListener('pointercancel', onUp, { passive: true });
+    stage.addEventListener('touchstart', onTouchStart, { passive: true });
+    stage.addEventListener('touchmove', onTouchMove, { passive: false });
+    stage.addEventListener('touchend', onTouchEnd, { passive: true });
+    stage.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    stage.addEventListener('wheel', onWheel, { passive: false });
     stage.addEventListener('pointerenter', onEnter, { passive: true });
     stage.addEventListener('pointerleave', onLeave, { passive: true });
     prevBtn?.addEventListener('click', onPrev);
     nextBtn?.addEventListener('click', onNext);
+    toggleBtn?.addEventListener('click', onToggle);
 
     let inView = true;
     const io = new IntersectionObserver(entries => {
@@ -693,7 +760,7 @@ function renderHome(version) {
         } else {
           vel = 0;
         }
-        if (!hovering) {
+        if (!hovering && !paused) {
           offset += 36 * dt;
         }
         wrap();
@@ -729,10 +796,16 @@ function renderHome(version) {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onUp);
+        stage.removeEventListener('touchstart', onTouchStart);
+        stage.removeEventListener('touchmove', onTouchMove);
+        stage.removeEventListener('touchend', onTouchEnd);
+        stage.removeEventListener('touchcancel', onTouchEnd);
+        stage.removeEventListener('wheel', onWheel);
         stage.removeEventListener('pointerenter', onEnter);
         stage.removeEventListener('pointerleave', onLeave);
         prevBtn?.removeEventListener('click', onPrev);
         nextBtn?.removeEventListener('click', onNext);
+        toggleBtn?.removeEventListener('click', onToggle);
       },
     };
   }
