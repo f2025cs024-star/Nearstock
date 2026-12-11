@@ -3013,6 +3013,7 @@ function maybeShowRoleGate() {
     if (closed) return;
     closed = true;
     try { sessionStorage.setItem('nearstock-role-chosen', choice); } catch {}
+    document.documentElement.classList.remove('entry-gate-pending');
     welcome3D?.warpOut?.();
     gate.classList.add('is-closing');
     setTimeout(() => {
@@ -3058,12 +3059,23 @@ function maybeShowRoleGate() {
 }
 
 async function startApp() {
+  const params = new URLSearchParams(location.search);
+  const areaParam = params.get('area');
+  const qParam = params.get('q');
+  // Show 3D Welcome Entry Gate immediately on frame 0 before bootstrap network fetch
+  if (!areaParam && !qParam) maybeShowRoleGate();
+  else document.documentElement.classList.remove('entry-gate-pending');
+
   try {
     data = await api('bootstrap');
     buyer.start = data.defaultNode;
-    const params = new URLSearchParams(location.search);
-    const areaParam = params.get('area');
-    const qParam = params.get('q');
+    // Update live counts inside the already-visible 3D Welcome Entry Gate
+    const livePill = document.querySelector('.role-gate-live-pill');
+    if (livePill) {
+      const areaCount = new Set((data?.nodes || []).map(n => n.area).filter(Boolean)).size || 34;
+      const shopCount = data?.shops?.length || 102;
+      livePill.innerHTML = `<span class="eyebrow-dot"></span> NearStock 3D · ${areaCount} Lahore Areas · ${shopCount}+ Live Shops`;
+    }
     if (areaParam) {
       const target = normalize(areaParam);
       const matchedNode = data.nodes.find(n => normalize(n.area) === target)
@@ -3119,9 +3131,9 @@ async function startApp() {
         openPurchaseModal(syntheticMatch, prod, buyer.start);
       },
     });
-    if (!areaParam && !qParam) maybeShowRoleGate();
     if (!areaParam) autoDetectCurrentLocation();
   } catch (error) {
+    document.documentElement.classList.remove('entry-gate-pending');
     // Keep pre-rendered landing content visible instead of wiping the page with an error (avoids Soft 404).
     const hash = location.hash.slice(1);
     if (hash === 'buyer' || hash === 'seller') {

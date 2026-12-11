@@ -129,6 +129,11 @@
         if (c) c.href = location.origin + '/';
         var t = localStorage.getItem('nearstock-theme');
         if (t === 'dark') document.documentElement.dataset.theme = 'dark';
+        var h = location.hash.slice(1);
+        var p = new URLSearchParams(location.search);
+        if (h !== 'buyer' && h !== 'seller' && !p.get('area') && !p.get('q')) {
+          document.documentElement.classList.add('entry-gate-pending');
+        }
       } catch(e){}
     })();
   </script>

@@ -288,14 +288,17 @@ svg:not(.leaflet-zoom-animated){width:18px;height:18px;display:block;flex:none}
 }
 .hero-role-bar .primary,.hero-role-bar .secondary{min-height:42px;padding:9px 16px;border-radius:12px}
 
+/* Zero-flash pre-entry curtain while 3D Welcome Gate mounts on frame 0 */
+html.entry-gate-pending body{background:#051410!important;overflow:hidden}
+html.entry-gate-pending body>:not(#role-gate){opacity:0!important;pointer-events:none!important}
+
 /* Start-of-Session Flagship 3D Welcome Entry Gate (Buyer / Seller) */
 .role-gate-backdrop{
   position:fixed;inset:0;z-index:1100;
   display:grid;place-items:center;padding:16px;
-  background:radial-gradient(ellipse at 50% 34%,rgba(9,46,35,0.92) 0%,rgba(5,16,13,0.97) 72%);
+  background:radial-gradient(ellipse at 50% 34%,rgba(9,46,35,0.96) 0%,rgba(5,16,13,0.99) 72%);
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   overflow-y:auto;
-  animation:fadeSettle .32s var(--ease-out) both;
 }
 .role-gate-backdrop.is-closing{
   opacity:0;transform:scale(1.04);
