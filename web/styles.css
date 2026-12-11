@@ -518,6 +518,24 @@ svg:not(.leaflet-zoom-animated){width:18px;height:18px;display:block;flex:none}
 }
 .dept-tab.active .dept-tab-count{background:rgba(255,255,255,0.2);color:inherit}
 
+.dept-head-controls{display:inline-flex;align-items:center;gap:12px}
+.dept-nav-btns{display:inline-flex;align-items:center;gap:6px}
+.dept-nav-btns .icon-button{width:34px;height:34px;border-radius:999px}
+.categories-stage.is-carousel{
+  position:relative;overflow:hidden;padding:12px 0 18px;margin:-8px 0 -10px;
+  cursor:grab;user-select:none;-webkit-user-select:none;touch-action:pan-y;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 3.5%,#000 96.5%,transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0%,#000 3.5%,#000 96.5%,transparent 100%);
+}
+.categories-stage.is-carousel.is-dragging{cursor:grabbing}
+.categories-track{
+  display:flex;gap:18px;width:max-content;will-change:transform;
+}
+.categories-track .category-card{
+  flex:0 0 326px;width:326px;will-change:transform;
+  transform-style:preserve-3d;
+  transition:border-color .24s,box-shadow .24s,background .24s;
+}
 .categories-grid{
   display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;
 }
@@ -1614,6 +1632,8 @@ dialog::backdrop{background:rgba(10,22,17,0.45);backdrop-filter:blur(5px)}
   /* Clean 2-col compact grids on phone for metrics, areas, KPIs */
   .metrics-strip,.areas-grid,.seller-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .roles-grid,.categories-grid,.breakdown-grid,.inv-grid,.store-dir-grid,.suggested-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .categories-track .category-card{flex:0 0 272px;width:272px}
+  .dept-head-controls{width:100%;justify-content:space-between}
   .cat-media{height:150px}
   .cat-body{padding:12px 14px 13px;gap:9px}
   .metric-card{padding:13px 14px;border-radius:15px}

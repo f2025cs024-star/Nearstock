@@ -262,16 +262,18 @@ function renderHome(version) {
 
   const renderCategoryCards = dept => {
     const list = dept === 'all' ? categoryShortcuts : categoryShortcuts.filter(c => c.dept === dept);
-    return list.map(cat => {
+    const items = dept === 'all' ? [...list, ...list] : list;
+    return items.map((cat, idx) => {
       const count = countsByCategory.get(cat.category) || 0;
+      const isClone = dept === 'all' && idx >= list.length;
       return `
-      <article class="category-card">
-        <div class="cat-media" data-home-pick="${safe(cat.sample)}" role="button" tabindex="0" aria-label="Browse ${safe(cat.category)}">
-          <img src="${safe(cat.image)}" alt="${safe(cat.category)} essentials" loading="lazy" decoding="async" width="640" height="360">
+      <article class="category-card" ${isClone ? 'aria-hidden="true"' : ''}>
+        <div class="cat-media" data-home-pick="${safe(cat.sample)}" role="button" tabindex="${isClone ? -1 : 0}" aria-label="Browse ${safe(cat.category)}">
+          <img src="${safe(cat.image)}" alt="${safe(cat.category)} essentials" loading="lazy" decoding="async" draggable="false" width="640" height="360">
           <span class="cat-media-badge">${icon(cat.glyph)} ${count} products</span>
         </div>
         <div class="cat-body">
-          <div class="cat-card-head" data-home-pick="${safe(cat.sample)}" role="button" tabindex="0">
+          <div class="cat-card-head" data-home-pick="${safe(cat.sample)}" role="button" tabindex="${isClone ? -1 : 0}">
             <div>
               <strong>${safe(cat.category)}</strong>
               <small>${count} products in catalog</small>
@@ -279,7 +281,7 @@ function renderHome(version) {
             <span class="cat-arrow">${icon('ArrowRight')}</span>
           </div>
           <div class="cat-items">
-            ${cat.items.map(item => `<button type="button" class="cat-item-pill" data-home-pick="${safe(item)}">${safe(item)}</button>`).join('')}
+            ${cat.items.map(item => `<button type="button" class="cat-item-pill" tabindex="${isClone ? -1 : 0}" data-home-pick="${safe(item)}">${safe(item)}</button>`).join('')}
           </div>
         </div>
       </article>`;
@@ -344,9 +346,15 @@ function renderHome(version) {
       <div class="section-head">
         <div>
           <h2 id="cat-heading">Shop by department</h2>
-          <p>Explore all ${categoryShortcuts.length} everyday categories or tap any item to see live nearby stock.</p>
+          <p>Drag or watch all ${categoryShortcuts.length} everyday categories glide — tap any item to see live nearby stock.</p>
         </div>
-        <a class="text-button" href="#buyer">Open live map ${icon('ArrowRight')}</a>
+        <div class="dept-head-controls">
+          <div class="dept-nav-btns" id="dept-nav-btns" ${activeHomeDept !== 'all' ? 'hidden' : ''}>
+            <button type="button" class="icon-button" id="dept-prev" aria-label="Previous departments">${icon('ArrowLeft')}</button>
+            <button type="button" class="icon-button" id="dept-next" aria-label="Next departments">${icon('ArrowRight')}</button>
+          </div>
+          <a class="text-button" href="#buyer">Open live map ${icon('ArrowRight')}</a>
+        </div>
       </div>
       <div class="dept-tabs" role="tablist" aria-label="Product departments">
         ${homeDepartments.map(d => {
@@ -357,8 +365,10 @@ function renderHome(version) {
           </button>`;
         }).join('')}
       </div>
-      <div class="categories-grid" id="home-categories-grid">
-        ${renderCategoryCards(activeHomeDept)}
+      <div class="categories-stage ${activeHomeDept === 'all' ? 'is-carousel' : ''}" id="dept-stage">
+        <div class="${activeHomeDept === 'all' ? 'categories-track' : 'categories-grid'}" id="home-categories-grid">
+          ${renderCategoryCards(activeHomeDept)}
+        </div>
       </div>
     </section>
 
@@ -573,9 +583,11 @@ function renderHome(version) {
     launchBuyerWith(resolved || val);
   });
 
+  let catDragged = false;
   const bindHomePicks = scope => {
     scope.querySelectorAll('[data-home-pick]').forEach(el => {
       el.addEventListener('click', event => {
+        if (catDragged) { event.preventDefault(); event.stopPropagation(); return; }
         event.stopPropagation();
         launchBuyerWith(el.dataset.homePick);
       });
@@ -591,7 +603,143 @@ function renderHome(version) {
   };
   bindHomePicks(app);
 
+  function mountDepartmentShowcase() {
+    const stage = document.querySelector('#dept-stage');
+    const track = document.querySelector('#home-categories-grid');
+    if (!stage || !track || activeHomeDept !== 'all') return { dispose() {} };
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return { dispose() {} };
+
+    let offset = 0;
+    let vel = 0;
+    let dragging = false;
+    let hovering = false;
+    let startX = 0;
+    let lastX = 0;
+    let rafId = 0;
+    let lastTs = performance.now();
+    let disposed = false;
+
+    const getLoopWidth = () => {
+      const half = track.scrollWidth / 2;
+      return half > 100 ? half : 0;
+    };
+
+    const wrap = () => {
+      const loopW = getLoopWidth();
+      if (!loopW) return;
+      while (offset >= loopW) offset -= loopW;
+      while (offset < 0) offset += loopW;
+    };
+
+    const onDown = e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      dragging = true;
+      catDragged = false;
+      startX = e.clientX;
+      lastX = e.clientX;
+      vel = 0;
+      stage.classList.add('is-dragging');
+    };
+    const onMove = e => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      if (Math.abs(e.clientX - startX) > 7) catDragged = true;
+      offset -= dx;
+      vel = -dx * 0.9;
+      wrap();
+    };
+    const onUp = () => {
+      if (!dragging) return;
+      dragging = false;
+      stage.classList.remove('is-dragging');
+      setTimeout(() => { catDragged = false; }, 60);
+    };
+    const onEnter = () => { hovering = true; };
+    const onLeave = () => { hovering = false; };
+    const nudge = dir => { vel += dir * 24; };
+
+    const prevBtn = document.querySelector('#dept-prev');
+    const nextBtn = document.querySelector('#dept-next');
+    const onPrev = () => nudge(-1);
+    const onNext = () => nudge(1);
+
+    stage.addEventListener('pointerdown', onDown, { passive: true });
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', onUp, { passive: true });
+    window.addEventListener('pointercancel', onUp, { passive: true });
+    stage.addEventListener('pointerenter', onEnter, { passive: true });
+    stage.addEventListener('pointerleave', onLeave, { passive: true });
+    prevBtn?.addEventListener('click', onPrev);
+    nextBtn?.addEventListener('click', onNext);
+
+    let inView = true;
+    const io = new IntersectionObserver(entries => {
+      inView = Boolean(entries[0]?.isIntersecting);
+    }, { threshold: 0.02 });
+    io.observe(stage);
+
+    function tick(now) {
+      if (disposed) return;
+      rafId = requestAnimationFrame(tick);
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      if (!inView || document.hidden || !stage.isConnected) return;
+
+      if (!dragging) {
+        if (Math.abs(vel) > 0.08) {
+          offset += vel;
+          vel *= 0.93;
+        } else {
+          vel = 0;
+        }
+        if (!hovering) {
+          offset += 36 * dt;
+        }
+        wrap();
+      }
+
+      track.style.transform = `translate3d(${-offset.toFixed(2)}px,0,0)`;
+
+      // Crisp 3D perspective depth along the horizontal stage (zero blur!)
+      const stageRect = stage.getBoundingClientRect();
+      const centerX = stageRect.left + stageRect.width * 0.5;
+      const halfSpan = Math.max(240, stageRect.width * 0.55);
+      const cards = track.children;
+      for (let i = 0; i < cards.length; i++) {
+        const card = cards[i];
+        const r = card.getBoundingClientRect();
+        if (r.right < stageRect.left - 80 || r.left > stageRect.right + 80) continue;
+        const cardCenter = r.left + r.width * 0.5;
+        const norm = Math.max(-1.2, Math.min(1.2, (cardCenter - centerX) / halfSpan));
+        const rotY = (-norm * 8.5).toFixed(2);
+        const scale = (1.015 - Math.abs(norm) * 0.045).toFixed(4);
+        const lift = (-Math.max(0, 1 - Math.abs(norm)) * 4).toFixed(1);
+        card.style.transform = `perspective(1100px) translateY(${lift}px) rotateY(${rotY}deg) scale(${scale})`;
+      }
+    }
+    rafId = requestAnimationFrame(tick);
+
+    return {
+      dispose() {
+        disposed = true;
+        cancelAnimationFrame(rafId);
+        io.disconnect();
+        stage.removeEventListener('pointerdown', onDown);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        stage.removeEventListener('pointerenter', onEnter);
+        stage.removeEventListener('pointerleave', onLeave);
+        prevBtn?.removeEventListener('click', onPrev);
+        nextBtn?.removeEventListener('click', onNext);
+      },
+    };
+  }
+
   const catGrid = document.querySelector('#home-categories-grid');
+  const catStage = document.querySelector('#dept-stage');
+  const deptNavBtns = document.querySelector('#dept-nav-btns');
   app.querySelectorAll('[data-dept]').forEach(tab => tab.addEventListener('click', () => {
     activeHomeDept = tab.dataset.dept;
     app.querySelectorAll('[data-dept]').forEach(t => {
@@ -599,11 +747,19 @@ function renderHome(version) {
       t.classList.toggle('active', on);
       t.setAttribute('aria-selected', String(on));
     });
-    if (catGrid) {
+    if (catGrid && catStage) {
+      deptShaders3D?.dispose?.();
+      deptShaders3D = null;
+      const isCarousel = activeHomeDept === 'all';
+      catStage.classList.toggle('is-carousel', isCarousel);
+      catGrid.className = isCarousel ? 'categories-track' : 'categories-grid';
+      catGrid.style.transform = '';
+      if (deptNavBtns) deptNavBtns.hidden = !isCarousel;
       catGrid.innerHTML = renderCategoryCards(activeHomeDept);
       bindHomePicks(catGrid);
-      deptShaders3D?.refresh?.();
-      if (window.gsap && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      if (isCarousel) {
+        deptShaders3D = mountDepartmentShowcase();
+      } else if (window.gsap && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
         window.gsap.from(catGrid.querySelectorAll('.category-card'), {
           y: 14, opacity: 0, duration: 0.34, stagger: 0.04, ease: 'power2.out', clearProps: 'transform,opacity',
         });
@@ -639,7 +795,7 @@ function renderHome(version) {
   activePage3D?.dispose?.();
   activePage3D = mountNetworkRadar3D(document.querySelector('#home-radar-3d'));
   deptShaders3D?.dispose?.();
-  deptShaders3D = null;
+  deptShaders3D = mountDepartmentShowcase();
   animateHomeScroll(app);
 }
 
