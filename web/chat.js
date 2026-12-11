@@ -11,6 +11,9 @@ function formatMarkdownLight(text) {
     .replace(/\n/g, '<br>');
 }
 
+const reducedMotion = () =>
+  Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
 export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildMapsUrl }) {
   if (document.querySelector('#ai-fab')) return;
 
@@ -19,7 +22,8 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
   fab.type = 'button';
   fab.className = 'ai-fab';
   fab.setAttribute('aria-label', 'Open NearStock AI Assistant');
-  fab.innerHTML = `<span class="ai-fab-orb" id="ai-fab-orb"></span>
+  fab.innerHTML = `<span class="ai-fab-aura" aria-hidden="true"></span>
+    <span class="ai-fab-orb" id="ai-fab-orb"></span>
     <span class="ai-fab-label"><strong>Ask NearStock AI</strong><small>Live 3D Assistant</small></span>`;
 
   const drawer = document.createElement('aside');
@@ -58,10 +62,11 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
   document.body.appendChild(fab);
   document.body.appendChild(drawer);
 
-  const fabOrb = createAiOrb(fab.querySelector('#ai-fab-orb'), { size: 38, detail: 3, particles: 36 });
-  const heroOrb = createAiOrb(drawer.querySelector('#ai-hero-orb'), { size: 58, detail: 4, particles: 72 });
+  const fabOrb = createAiOrb(fab.querySelector('#ai-fab-orb'), { size: 40, detail: 4, particles: 44 });
+  const heroOrb = createAiOrb(drawer.querySelector('#ai-hero-orb'), { size: 62, detail: 5, particles: 84 });
   heroOrb.setActive(false);
 
+  const headEl = drawer.querySelector('#ai-drawer-head');
   const messagesEl = drawer.querySelector('#ai-messages');
   const promptsEl = drawer.querySelector('#ai-prompts');
   const form = drawer.querySelector('#ai-composer');
@@ -74,15 +79,30 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
   const history = [];
   let isOpen = false;
   let busy = false;
+  let thinkingStatusTimer = null;
   const cardRegistry = new Map();
   let cardSeq = 0;
 
-  // Interactive 3D parallax on drawer header
-  drawer.querySelector('#ai-drawer-head').addEventListener('pointermove', event => {
-    const r = event.currentTarget.getBoundingClientRect();
-    heroOrb.setPointer(((event.clientX - r.left) / r.width) * 2 - 1, ((event.clientY - r.top) / r.height) * 2 - 1);
+  // Interactive 3D parallax + frosted specular spotlight tracking on drawer header
+  headEl.addEventListener('pointermove', event => {
+    const r = headEl.getBoundingClientRect();
+    const rx = (event.clientX - r.left) / r.width;
+    const ry = (event.clientY - r.top) / r.height;
+    headEl.style.setProperty('--mx', `${(rx * 100).toFixed(1)}%`);
+    headEl.style.setProperty('--my', `${(ry * 100).toFixed(1)}%`);
+    heroOrb.setPointer(rx * 2 - 1, ry * 2 - 1);
   });
-  drawer.querySelector('#ai-drawer-head').addEventListener('pointerleave', () => heroOrb.setPointer(0, 0));
+  headEl.addEventListener('pointerleave', () => heroOrb.setPointer(0, 0));
+
+  function bindSpotlight(container) {
+    container.querySelectorAll('.ai-shop-card, .ai-basket-card').forEach(card => {
+      card.addEventListener('pointermove', e => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
+        card.style.setProperty('--my', `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+      }, { passive: true });
+    });
+  }
 
   function renderStarterPrompts() {
     const ctx = getContext();
@@ -108,6 +128,11 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
     promptsEl.querySelectorAll('[data-ai-prompt]').forEach(btn => btn.addEventListener('click', () => {
       sendMessage(btn.dataset.aiPrompt);
     }));
+    if (window.gsap && !reducedMotion()) {
+      window.gsap.fromTo(promptsEl.querySelectorAll('.ai-prompt-chip'),
+        { y: 10, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.34, stagger: 0.045, ease: 'power3.out', clearProps: 'transform,opacity' });
+    }
   }
 
   function renderWelcome() {
@@ -116,13 +141,13 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
     messagesEl.innerHTML = '';
     appendBubble('assistant', ctx.role === 'seller'
       ? `Hi! I'm your **NearStock Seller Co-Pilot**. Ask me which items are out of stock, how your prices compare in **${area}**, or check pending pickup orders.`
-      : `Hi! I'm **NearStock AI** for **${area}**. Tell me what you need — a single item, a recipe, a budget, or a pickup code — and I'll recommend the best live shop for you.`, {});
+      : `Hi! I'm **NearStock AI** for **${area}**. Ask me anything in English or Urdu — a product, recipe, budget, or pickup code — and I'll find the best live shop for you.`, {}, false);
   }
 
   function renderBasketHtml(plan) {
     if (!plan || !plan.oneStop) return '';
     const hasSplitSavings = plan.split && plan.split.savingsPaisa > 0;
-    return `<div class="ai-basket-card">
+    return `<div class="ai-basket-card ai-reveal-card">
       <div class="ai-basket-head">
         <span>Smart Basket · ${safe(plan.area)}</span>
         <strong>${plan.oneStop.matchedCount}/${plan.oneStop.requestedCount} items ready</strong>
@@ -150,7 +175,7 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
       const id = `c${++cardSeq}`;
       cardRegistry.set(id, card);
       const mapsUrl = buildMapsUrl?.(card) || '';
-      return `<div class="ai-shop-card">
+      return `<div class="ai-shop-card ai-reveal-card">
         <div class="ai-shop-top">
           <div>
             <strong>${safe(card.shopName)}</strong>
@@ -181,7 +206,7 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
       : 'Waiting for seller to accept';
     const cls = order.status === 'accepted' || order.status === 'picked_up' ? 'in'
       : (order.status === 'cancelled' || order.status === 'expired') ? 'out' : 'low';
-    return `<div class="ai-order-card">
+    return `<div class="ai-order-card ai-reveal-card">
       <div class="ai-shop-top">
         <span class="order-code">${safe(order.code)}</span>
         <span class="badge ${cls}">${safe(statusLabel)}</span>
@@ -190,32 +215,107 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
     </div>`;
   }
 
-  function appendBubble(role, text, extras = {}) {
-    const wrap = document.createElement('div');
-    wrap.className = `ai-msg ${role}`;
-    wrap.innerHTML = `<div class="ai-bubble" dir="auto">${formatMarkdownLight(text)}</div>
-      ${renderBasketHtml(extras.basketPlan)}
-      ${renderOrderCardHtml(extras.orderStatus)}
-      ${renderShopCardsHtml(extras.cards)}`;
-    messagesEl.appendChild(wrap);
+  function revealCards(wrap, extras) {
+    const cardsHtml = `${renderBasketHtml(extras.basketPlan)}${renderOrderCardHtml(extras.orderStatus)}${renderShopCardsHtml(extras.cards)}`;
+    if (!cardsHtml) return;
+    const extrasBox = document.createElement('div');
+    extrasBox.className = 'ai-extras-box';
+    extrasBox.innerHTML = cardsHtml;
+    wrap.appendChild(extrasBox);
 
-    wrap.querySelectorAll('[data-ai-reserve]').forEach(btn => btn.addEventListener('click', () => {
+    extrasBox.querySelectorAll('[data-ai-reserve]').forEach(btn => btn.addEventListener('click', () => {
       const card = cardRegistry.get(btn.dataset.aiReserve);
       if (card) {
         setOpen(false);
         onReserveCard?.(card);
       }
     }));
-    wrap.querySelectorAll('[data-ai-map]').forEach(btn => btn.addEventListener('click', () => {
+    extrasBox.querySelectorAll('[data-ai-map]').forEach(btn => btn.addEventListener('click', () => {
       const card = cardRegistry.get(btn.dataset.aiMap);
       if (card) {
         setOpen(false);
         onShowOnMap?.(card);
       }
     }));
+    bindSpotlight(extrasBox);
 
-    messagesEl.scrollTop = messagesEl.scrollHeight;
+    const cards = extrasBox.querySelectorAll('.ai-reveal-card');
+    if (window.gsap && !reducedMotion() && cards.length) {
+      window.gsap.fromTo(cards,
+        { y: 16, opacity: 0, scale: 0.96 },
+        { y: 0, opacity: 1, scale: 1, duration: 0.44, stagger: 0.08, ease: 'power3.out', clearProps: 'transform,opacity' });
+    }
+    messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: 'smooth' });
+  }
+
+  function appendBubble(role, text, extras = {}, stream = false) {
+    const wrap = document.createElement('div');
+    wrap.className = `ai-msg ${role}`;
+    const bubble = document.createElement('div');
+    bubble.className = 'ai-bubble';
+    bubble.setAttribute('dir', 'auto');
+    wrap.appendChild(bubble);
+    messagesEl.appendChild(wrap);
+
+    if (window.gsap && !reducedMotion()) {
+      window.gsap.fromTo(wrap,
+        { y: 14, opacity: 0, scale: 0.97 },
+        { y: 0, opacity: 1, scale: 1, duration: 0.32, ease: 'power3.out', clearProps: 'transform,opacity' });
+    }
+
+    if (role === 'assistant' && stream && !reducedMotion() && text.length > 18) {
+      const words = text.split(/(\s+)/);
+      const step = Math.max(1, Math.ceil(words.length / 32));
+      let idx = 0;
+      bubble.classList.add('is-streaming');
+      const timer = setInterval(() => {
+        idx = Math.min(words.length, idx + step);
+        const slice = words.slice(0, idx).join('');
+        bubble.innerHTML = formatMarkdownLight(slice) + (idx < words.length ? '<span class="ai-stream-cursor" aria-hidden="true"></span>' : '');
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+        if (idx >= words.length) {
+          clearInterval(timer);
+          bubble.classList.remove('is-streaming');
+          bubble.innerHTML = formatMarkdownLight(text);
+          revealCards(wrap, extras);
+        }
+      }, 22);
+    } else {
+      bubble.innerHTML = formatMarkdownLight(text);
+      revealCards(wrap, extras);
+      messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: 'smooth' });
+    }
     return wrap;
+  }
+
+  function mountThinkingPill() {
+    const ctx = getContext();
+    const phases = ctx.role === 'seller'
+      ? ['Inspecting live shop inventory…', 'Checking local area prices…', 'Reviewing pending orders…']
+      : ['Scanning live Lahore shops…', 'Comparing PKR prices & distances…', 'Finding the best match…'];
+    let step = 0;
+    const el = document.createElement('div');
+    el.className = 'ai-msg assistant is-thinking';
+    el.innerHTML = `<div class="ai-thinking-pill">
+      <span class="ai-thinking-ring" aria-hidden="true"></span>
+      <span class="ai-thinking-text">${phases[0]}</span>
+      <span class="ai-thinking-shimmer" aria-hidden="true"></span>
+    </div>`;
+    messagesEl.appendChild(el);
+    messagesEl.scrollTo({ top: messagesEl.scrollHeight, behavior: 'smooth' });
+
+    if (window.gsap && !reducedMotion()) {
+      window.gsap.fromTo(el, { y: 10, opacity: 0, scale: 0.96 }, { y: 0, opacity: 1, scale: 1, duration: 0.3, ease: 'power3.out' });
+    }
+
+    clearInterval(thinkingStatusTimer);
+    thinkingStatusTimer = setInterval(() => {
+      if (!el.isConnected) { clearInterval(thinkingStatusTimer); return; }
+      step = (step + 1) % phases.length;
+      const textEl = el.querySelector('.ai-thinking-text');
+      if (textEl) textEl.textContent = phases[step];
+    }, 1150);
+    return el;
   }
 
   async function sendMessage(rawText) {
@@ -226,12 +326,8 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
     sendBtn.disabled = true;
     promptsEl.hidden = true;
 
-    appendBubble('user', text);
-    const thinkingEl = document.createElement('div');
-    thinkingEl.className = 'ai-msg assistant is-thinking';
-    thinkingEl.innerHTML = '<div class="ai-bubble ai-typing"><span></span><span></span><span></span></div>';
-    messagesEl.appendChild(thinkingEl);
-    messagesEl.scrollTop = messagesEl.scrollHeight;
+    appendBubble('user', text, {}, false);
+    const thinkingEl = mountThinkingPill();
 
     heroOrb.setMode('thinking');
     fabOrb.setMode('thinking');
@@ -252,6 +348,7 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
       });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload?.error || 'Could not reach NearStock AI.');
+      clearInterval(thinkingStatusTimer);
       thinkingEl.remove();
 
       if (payload.engine) enginePill.textContent = payload.engine;
@@ -261,7 +358,7 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
         cards: payload.cards,
         basketPlan: payload.basketPlan,
         orderStatus: payload.orderStatus,
-      });
+      }, true);
       history.push({ role: 'user', content: text }, { role: 'assistant', content: payload.reply || '' });
       setTimeout(() => {
         if (!busy) {
@@ -270,10 +367,11 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
         }
       }, 1800);
     } catch (err) {
+      clearInterval(thinkingStatusTimer);
       thinkingEl.remove();
       heroOrb.setMode('idle');
       fabOrb.setMode('idle');
-      appendBubble('assistant', `I'm running in local mode — try searching directly in **Find Stock** or deploy to Vercel for full live AI recommendations. (${err.message})`);
+      appendBubble('assistant', `I'm running in local mode — try searching directly in **Find Stock** or deploy to Vercel for full live AI recommendations. (${err.message})`, {}, false);
     } finally {
       busy = false;
       sendBtn.disabled = false;
@@ -282,16 +380,48 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
   }
 
   function setOpen(next) {
-    isOpen = Boolean(next);
-    drawer.hidden = !isOpen;
-    drawer.classList.toggle('is-open', isOpen);
-    fab.classList.toggle('is-hidden', isOpen);
-    heroOrb.setActive(isOpen);
-    fabOrb.setActive(!isOpen);
+    const willOpen = Boolean(next);
+    if (willOpen === isOpen) return;
+    isOpen = willOpen;
+    const g = window.gsap && !reducedMotion() ? window.gsap : null;
+
     if (isOpen) {
+      drawer.hidden = false;
+      drawer.classList.add('is-open');
+      fab.classList.add('is-hidden');
+      heroOrb.setActive(true);
+      heroOrb.pulse();
+      fabOrb.setActive(false);
       renderStarterPrompts();
       if (!messagesEl.children.length) renderWelcome();
+      if (g) {
+        g.killTweensOf(drawer);
+        g.fromTo(drawer,
+          { y: 26, scale: 0.93, opacity: 0 },
+          { y: 0, scale: 1, opacity: 1, duration: 0.42, ease: 'power4.out', clearProps: 'transform,opacity' });
+      }
       requestAnimationFrame(() => input.focus());
+    } else {
+      clearInterval(thinkingStatusTimer);
+      fab.classList.remove('is-hidden');
+      fabOrb.setActive(true);
+      fabOrb.pulse();
+      if (g) {
+        g.killTweensOf(drawer);
+        g.to(drawer, {
+          y: 20, scale: 0.94, opacity: 0, duration: 0.22, ease: 'power2.in',
+          onComplete: () => {
+            drawer.hidden = true;
+            drawer.classList.remove('is-open');
+            heroOrb.setActive(false);
+            g.set(drawer, { clearProps: 'transform,opacity' });
+          },
+        });
+      } else {
+        drawer.hidden = true;
+        drawer.classList.remove('is-open');
+        heroOrb.setActive(false);
+      }
     }
   }
 
@@ -300,6 +430,7 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
   drawer.querySelector('#ai-reset-btn').addEventListener('click', () => {
     history.length = 0;
     promptsEl.hidden = false;
+    heroOrb.pulse();
     renderStarterPrompts();
     renderWelcome();
   });
