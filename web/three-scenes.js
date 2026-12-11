@@ -912,3 +912,333 @@ export function mountSellerPrism3D(container) {
   };
 }
 
+// ---------- 5. Flagship Welcome Entry 3D Holographic Lahore Globe & Orbital Constellation ----------
+// Runs inside the entry role-gate backdrop, reacts to pointer & Buyer/Seller hover,
+// plays a smooth camera warp-in on enter, and disposes 100% cleanly once dismissed.
+
+export function mountWelcomeShowcase3D(container) {
+  if (!container || prefersReducedMotion()) {
+    return { setMood() {}, warpOut() {}, dispose() {} };
+  }
+
+  let disposed = false;
+  let cleanup = null;
+  let mood = 'idle'; // 'idle' | 'buyer' | 'seller'
+  let warping = false;
+
+  loadThree().then(THREE => {
+    if (!THREE || disposed || !container.isConnected) return;
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+    } catch {
+      return;
+    }
+
+    const isMobile = window.innerWidth <= 760;
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x000000, 0);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.domElement.className = 'welcome-3d-canvas';
+    renderer.domElement.setAttribute('aria-hidden', 'true');
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    const baseCamZ = isMobile ? 11.4 : 9.2;
+    camera.position.set(0, 0.35, baseCamZ);
+
+    // Sculpted cinematic lighting (mood-reactive)
+    scene.add(new THREE.AmbientLight(0xdff7e8, 0.55));
+    const keyLight = new THREE.DirectionalLight(0x34d399, 2.8);
+    keyLight.position.set(5, 6, 7);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.PointLight(0x5eead4, 3.2, 26);
+    rimLight.position.set(-6, -3, 5);
+    scene.add(rimLight);
+
+    const warmLight = new THREE.PointLight(0xfde68a, 1.9, 24);
+    warmLight.position.set(4, -4, 4);
+    scene.add(warmLight);
+
+    const world = new THREE.Group();
+    world.position.y = isMobile ? 0.55 : 0.25;
+    scene.add(world);
+
+    const globeGroup = new THREE.Group();
+    globeGroup.rotation.z = 0.22;
+    globeGroup.rotation.x = 0.18;
+    world.add(globeGroup);
+
+    const R = 2.15;
+
+    // 1) Inner obsidian-emerald glass sphere core
+    const coreGeo = new THREE.IcosahedronGeometry(R, 4);
+    const coreMat = new THREE.MeshPhysicalMaterial({
+      color: 0x07291f,
+      emissive: 0x041e17,
+      emissiveIntensity: 0.75,
+      roughness: 0.22,
+      metalness: 0.32,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.14,
+      iridescence: 0.7,
+      transparent: true,
+      opacity: 0.92,
+    });
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    globeGroup.add(coreMesh);
+
+    // 2) Precision geodesic wireframe lattice
+    const latticeGeo = new THREE.IcosahedronGeometry(R + 0.05, 2);
+    const latticeEdges = new THREE.EdgesGeometry(latticeGeo);
+    const latticeMat = new THREE.LineBasicMaterial({
+      color: 0x34d399,
+      transparent: true,
+      opacity: 0.34,
+    });
+    globeGroup.add(new THREE.LineSegments(latticeEdges, latticeMat));
+
+    // 3) Outer crisp halo ring + dual precision counter-rotating gyroscopic rings
+    const ring1Geo = new THREE.TorusGeometry(R + 0.68, 0.022, 16, 120);
+    const ring1Mat = new THREE.MeshPhysicalMaterial({
+      color: 0x34d399,
+      emissive: 0x0f6b56,
+      emissiveIntensity: 0.85,
+      roughness: 0.15,
+      metalness: 0.85,
+      clearcoat: 1,
+    });
+    const ring1 = new THREE.Mesh(ring1Geo, ring1Mat);
+    ring1.rotation.x = Math.PI * 0.44;
+    ring1.rotation.y = 0.25;
+    world.add(ring1);
+
+    const ring2Geo = new THREE.TorusGeometry(R + 1.08, 0.015, 14, 120);
+    const ring2Mat = new THREE.MeshPhysicalMaterial({
+      color: 0xd9f5a8,
+      emissive: 0x10b981,
+      emissiveIntensity: 0.65,
+      roughness: 0.2,
+      metalness: 0.8,
+      transparent: true,
+      opacity: 0.78,
+    });
+    const ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
+    ring2.rotation.x = Math.PI * 0.58;
+    ring2.rotation.y = -0.45;
+    world.add(ring2);
+
+    // Subtle dashed outer compass ring (points)
+    const compassCount = 96;
+    const compassPos = new Float32Array(compassCount * 3);
+    for (let i = 0; i < compassCount; i++) {
+      const a = (i / compassCount) * Math.PI * 2;
+      const cr = R + 1.48;
+      compassPos[i * 3] = Math.cos(a) * cr;
+      compassPos[i * 3 + 1] = 0;
+      compassPos[i * 3 + 2] = Math.sin(a) * cr;
+    }
+    const compassGeo = new THREE.BufferGeometry();
+    compassGeo.setAttribute('position', new THREE.BufferAttribute(compassPos, 3));
+    const compassMat = new THREE.PointsMaterial({
+      color: 0x6ee7b7,
+      size: 0.045,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    });
+    const compassRing = new THREE.Points(compassGeo, compassMat);
+    compassRing.rotation.x = Math.PI * 0.36;
+    compassRing.rotation.z = -0.18;
+    world.add(compassRing);
+
+    // 4) 34 Glowing Lahore Neighborhood Nodes (Fibonacci sphere distribution)
+    const nodeCount = 34;
+    const nodeVectors = [];
+    const nodeGeo = new THREE.SphereGeometry(0.052, 12, 12);
+    const nodeMat = new THREE.MeshBasicMaterial({ color: 0xa7f3d0 });
+    const nodeMesh = new THREE.InstancedMesh(nodeGeo, nodeMat, nodeCount);
+    const dummy = new THREE.Object3D();
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+
+    for (let i = 0; i < nodeCount; i++) {
+      const y = 1 - (i / (nodeCount - 1)) * 2;
+      const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
+      const theta = goldenAngle * i;
+      const v = new THREE.Vector3(
+        Math.cos(theta) * radiusAtY * (R + 0.07),
+        y * (R + 0.07),
+        Math.sin(theta) * radiusAtY * (R + 0.07),
+      );
+      nodeVectors.push(v);
+      dummy.position.copy(v);
+      dummy.scale.setScalar(i % 5 === 0 ? 1.45 : 1.0);
+      dummy.updateMatrix();
+      nodeMesh.setMatrixAt(i, dummy.matrix);
+    }
+    nodeMesh.instanceMatrix.needsUpdate = true;
+    globeGroup.add(nodeMesh);
+
+    // 5) 14 Luminous Parabolic Commerce Arcs + Traveling Light Pulses
+    const arcCount = isMobile ? 10 : 14;
+    const arcGeos = [];
+    const arcMats = [];
+    const pulses = [];
+    const pulseGeo = new THREE.SphereGeometry(0.048, 10, 10);
+    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+    for (let i = 0; i < arcCount; i++) {
+      const a = nodeVectors[(i * 3) % nodeCount];
+      const b = nodeVectors[(i * 7 + 11) % nodeCount];
+      const mid = a.clone().add(b).multiplyScalar(0.5);
+      const lift = R + 0.65 + (i % 3) * 0.24;
+      mid.normalize().multiplyScalar(lift);
+      const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+      const pts = curve.getPoints(36);
+      const aGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      const aMat = new THREE.LineBasicMaterial({
+        color: i % 2 === 0 ? 0x34d399 : 0x5eead4,
+        transparent: true,
+        opacity: 0.52,
+      });
+      globeGroup.add(new THREE.Line(aGeo, aMat));
+      arcGeos.push(aGeo);
+      arcMats.push(aMat);
+
+      const pMesh = new THREE.Mesh(pulseGeo, pulseMat);
+      globeGroup.add(pMesh);
+      pulses.push({
+        mesh: pMesh,
+        curve,
+        offset: i / arcCount,
+        speed: 0.22 + (i % 4) * 0.045,
+      });
+    }
+
+    // 6) Calm Atmospheric Starfield (crisp depth bokeh, zero blur)
+    const starCount = isMobile ? 140 : 240;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const dist = 5.5 + Math.random() * 14;
+      const u = Math.random() * Math.PI * 2;
+      const v = Math.acos(2 * Math.random() - 1);
+      starPos[i * 3] = dist * Math.sin(v) * Math.cos(u);
+      starPos[i * 3 + 1] = dist * Math.sin(v) * Math.sin(u);
+      starPos[i * 3 + 2] = dist * Math.cos(v) - 2.0;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0xa7f3d0,
+      size: 0.055,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    });
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
+
+    // Smooth pointer parallax
+    let px = 0, py = 0;
+    const onMove = e => {
+      px = (e.clientX / window.innerWidth) * 2 - 1;
+      py = (e.clientY / window.innerHeight) * 2 - 1;
+    };
+    const onResize = () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+
+    // Mood target colors
+    const moodColors = {
+      idle:   { key: new THREE.Color(0x34d399), rim: new THREE.Color(0x5eead4), ring: new THREE.Color(0x34d399), z: baseCamZ },
+      buyer:  { key: new THREE.Color(0x2dd4bf), rim: new THREE.Color(0x38bdf8), ring: new THREE.Color(0x2dd4bf), z: baseCamZ - 0.55 },
+      seller: { key: new THREE.Color(0xfbbf24), rim: new THREE.Color(0x34d399), ring: new THREE.Color(0xfcd34d), z: baseCamZ - 0.55 },
+    };
+
+    let rafId = 0;
+    let entryProg = 0;
+    let warpProg = 0;
+
+    function animate(now) {
+      if (disposed) return;
+      rafId = requestAnimationFrame(animate);
+      if (document.hidden) return;
+
+      const t = now * 0.001;
+      entryProg = Math.min(1, entryProg + 0.028);
+      const easeOut = 1 - Math.pow(1 - entryProg, 3);
+
+      const target = moodColors[mood] || moodColors.idle;
+      keyLight.color.lerp(target.key, 0.06);
+      rimLight.color.lerp(target.rim, 0.06);
+      ring1Mat.color.lerp(target.ring, 0.06);
+
+      if (warping) {
+        warpProg = Math.min(1, warpProg + 0.075);
+      }
+
+      const targetZ = warping ? target.z - warpProg * 5.2 : target.z + (1 - easeOut) * 3.0;
+      camera.position.z += (targetZ - camera.position.z) * (warping ? 0.16 : 0.07);
+      camera.position.x += (px * 0.9 - camera.position.x) * 0.05;
+      camera.position.y += (0.35 - py * 0.55 - camera.position.y) * 0.05;
+      camera.lookAt(0, world.position.y, 0);
+
+      // Calm, dignified orbital rotation
+      const spinBoost = warping ? 0.032 : 0.0032;
+      globeGroup.rotation.y += spinBoost;
+      ring1.rotation.z = t * 0.22;
+      ring2.rotation.z = -t * 0.16;
+      compassRing.rotation.y = t * 0.08;
+      stars.rotation.y = t * 0.015;
+      stars.rotation.x = py * 0.06;
+
+      // Subtle scale settle on entrance
+      const sc = 0.84 + easeOut * 0.16 + (warping ? warpProg * 0.18 : 0);
+      world.scale.setScalar(sc);
+
+      // Animate glowing light pulses along parabolic Lahore routes
+      for (const p of pulses) {
+        const u = (t * p.speed + p.offset) % 1;
+        p.mesh.position.copy(p.curve.getPoint(u));
+      }
+
+      renderer.render(scene, camera);
+    }
+    rafId = requestAnimationFrame(animate);
+
+    cleanup = () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('resize', onResize);
+      coreGeo.dispose(); coreMat.dispose();
+      latticeGeo.dispose(); latticeEdges.dispose(); latticeMat.dispose();
+      ring1Geo.dispose(); ring1Mat.dispose();
+      ring2Geo.dispose(); ring2Mat.dispose();
+      compassGeo.dispose(); compassMat.dispose();
+      nodeGeo.dispose(); nodeMat.dispose();
+      pulseGeo.dispose(); pulseMat.dispose();
+      arcGeos.forEach(g => g.dispose());
+      arcMats.forEach(m => m.dispose());
+      starGeo.dispose(); starMat.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    };
+  });
+
+  return {
+    setMood(next) { mood = next || 'idle'; },
+    warpOut() { warping = true; },
+    dispose() { disposed = true; cleanup?.(); },
+  };
+}
+

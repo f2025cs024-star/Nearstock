@@ -8,7 +8,9 @@ import {
   animateHomeScroll, animateBuyerEnter, animateSellerScroll, animateSellerItems,
 } from './motion.js';
 import { initAiAssistant } from './chat.js';
-import { initAmbient3D, mountNetworkRadar3D, mountSellerPrism3D, mountDepartmentShaders3D } from './three-scenes.js';
+import {
+  initAmbient3D, mountNetworkRadar3D, mountSellerPrism3D, mountWelcomeShowcase3D,
+} from './three-scenes.js';
 
 const app = document.querySelector('#app');
 const headerNav = document.querySelector('#header-nav');
@@ -2688,40 +2690,54 @@ function maybeShowRoleGate() {
   gate.setAttribute('aria-modal', 'true');
   gate.setAttribute('aria-labelledby', 'role-gate-title');
   gate.innerHTML = `
-    <div class="role-gate-card">
-      <button type="button" class="icon-button role-gate-close" data-gate-pick="home" aria-label="Close role selector">${icon('X')}</button>
-      <div class="role-gate-head">
-        <span class="eyebrow"><span class="eyebrow-dot"></span> Welcome to NearStock · ${areaCount} Lahore Areas</span>
-        <h2 id="role-gate-title">How would you like to use NearStock?</h2>
-        <p>Select your role to jump straight in — you can switch anytime from the navigation bar.</p>
+    <div class="role-gate-3d-stage" id="role-gate-3d" aria-hidden="true"></div>
+    <div class="role-gate-shell">
+      <div class="role-gate-hero-spacer" aria-hidden="true">
+        <span class="role-gate-live-pill"><span class="eyebrow-dot"></span> NearStock 3D · ${areaCount} Lahore Areas · ${shopCount}+ Live Shops</span>
       </div>
-      <div class="role-gate-grid">
-        <button type="button" class="role-gate-option buyer" data-gate-pick="buyer">
-          ${tile('ShoppingBasket')}
-          <div class="role-gate-copy">
-            <strong>I'm a Buyer</strong>
-            <span>Search 214+ daily essentials, compare live PKR prices at ${shopCount}+ nearby shops within 500 m, and get Google Maps street directions.</span>
-          </div>
-          <span class="role-gate-cta">Find nearby stock ${icon('ArrowRight')}</span>
-        </button>
-        <button type="button" class="role-gate-option seller" data-gate-pick="seller">
-          ${tile('Store')}
-          <div class="role-gate-copy">
-            <strong>I'm a Seller</strong>
-            <span>Register your neighborhood store, pin your exact street location on the map, and update live prices &amp; stock across devices.</span>
-          </div>
-          <span class="role-gate-cta">Open Seller Hub ${icon('ArrowRight')}</span>
-        </button>
-      </div>
-      <div class="role-gate-foot">
-        <button type="button" class="text-button" data-gate-pick="home">Explore Home page first ${icon('ArrowRight')}</button>
+      <div class="role-gate-card">
+        <button type="button" class="icon-button role-gate-close" data-gate-pick="home" aria-label="Close role selector">${icon('X')}</button>
+        <div class="role-gate-head">
+          <h2 id="role-gate-title">Welcome to NearStock Lahore</h2>
+          <p>Choose your experience to enter — live stock within 500 m, real road routing &amp; AI shopping assistant.</p>
+        </div>
+        <div class="role-gate-grid">
+          <button type="button" class="role-gate-option buyer" data-gate-pick="buyer" data-mood="buyer">
+            ${tile('ShoppingBasket')}
+            <div class="role-gate-copy">
+              <strong>I'm a Buyer</strong>
+              <span>Search 214+ essentials, compare live PKR prices at ${shopCount}+ shops within 500 m, and navigate with Google Maps.</span>
+            </div>
+            <span class="role-gate-cta">Find nearby stock ${icon('ArrowRight')}</span>
+          </button>
+          <button type="button" class="role-gate-option seller" data-gate-pick="seller" data-mood="seller">
+            ${tile('Store')}
+            <div class="role-gate-copy">
+              <strong>I'm a Seller</strong>
+              <span>Register your neighborhood store, pin your exact street location, and manage live pickup orders &amp; stock.</span>
+            </div>
+            <span class="role-gate-cta">Open Seller Hub ${icon('ArrowRight')}</span>
+          </button>
+        </div>
+        <div class="role-gate-foot">
+          <button type="button" class="role-gate-explore" data-gate-pick="home">Explore Home page first ${icon('ArrowRight')}</button>
+        </div>
       </div>
     </div>`;
 
+  let welcome3D = null;
+  let closed = false;
   const closeGate = choice => {
+    if (closed) return;
+    closed = true;
     try { sessionStorage.setItem('nearstock-role-chosen', choice); } catch {}
+    welcome3D?.warpOut?.();
     gate.classList.add('is-closing');
-    setTimeout(() => gate.remove(), 200);
+    setTimeout(() => {
+      welcome3D?.dispose?.();
+      welcome3D = null;
+      gate.remove();
+    }, 340);
     document.removeEventListener('keydown', onKey);
     if (choice === 'buyer') location.hash = '#buyer';
     else if (choice === 'seller') location.hash = '#seller';
@@ -2730,12 +2746,23 @@ function maybeShowRoleGate() {
     if (event.key === 'Escape') closeGate('home');
   };
   gate.addEventListener('click', event => {
-    if (event.target === gate) { closeGate('home'); return; }
+    if (event.target === gate || event.target.classList.contains('role-gate-shell')
+        || event.target.classList.contains('role-gate-hero-spacer')) {
+      closeGate('home');
+      return;
+    }
     const pick = event.target.closest('[data-gate-pick]');
     if (pick) closeGate(pick.dataset.gatePick);
   });
+  gate.querySelectorAll('[data-mood]').forEach(btn => {
+    btn.addEventListener('pointerenter', () => welcome3D?.setMood?.(btn.dataset.mood));
+    btn.addEventListener('pointerleave', () => welcome3D?.setMood?.('idle'));
+    btn.addEventListener('focus', () => welcome3D?.setMood?.(btn.dataset.mood));
+    btn.addEventListener('blur', () => welcome3D?.setMood?.('idle'));
+  });
   document.addEventListener('keydown', onKey);
   document.body.appendChild(gate);
+  welcome3D = mountWelcomeShowcase3D(gate.querySelector('#role-gate-3d'));
 }
 
 async function startApp() {
