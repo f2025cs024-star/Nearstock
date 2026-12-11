@@ -23,6 +23,7 @@ let data, activeMap, toastTimer, placeholderTimer, orderCountdownTimer;
 let ambient3D = null;
 let activePage3D = null;
 let areas3D = null;
+let areasRibbon = null;
 let deptShaders3D = null;
 let navigation = 0;
 let cleanupFullscreen = null;
@@ -381,9 +382,16 @@ function renderHome(version) {
       <div class="section-head">
         <div>
           <h2 id="areas-heading">Explore Lahore neighborhoods</h2>
-          <p>Jump straight to your area — every neighborhood has stocked local shops within 500 m.</p>
+          <p>Drag, swipe, or watch all ${visibleAreas.length} featured Lahore areas glide — tap any area to see nearby stock within 500 m.</p>
         </div>
-        <a class="text-button" href="#buyer">All ${areaCount} areas ${icon('ArrowRight')}</a>
+        <div class="dept-head-controls">
+          <div class="dept-nav-btns">
+            <button type="button" class="icon-button" id="areas-prev" aria-label="Previous neighborhoods">${icon('ArrowLeft')}</button>
+            <button type="button" class="icon-button" id="areas-toggle" aria-label="Pause auto-glide" aria-pressed="false" title="Pause / Resume auto-glide">${icon('Pause')}</button>
+            <button type="button" class="icon-button" id="areas-next" aria-label="Next neighborhoods">${icon('ArrowRight')}</button>
+          </div>
+          <a class="text-button" href="#buyer">All ${areaCount} areas ${icon('ArrowRight')}</a>
+        </div>
       </div>
       <div class="areas-3d-banner">
         <div class="areas-3d-stage" id="areas-3d-stage" aria-hidden="true"></div>
@@ -391,15 +399,23 @@ function renderHome(version) {
           <span class="areas-3d-pill"><span class="eyebrow-dot"></span> <span id="areas-3d-label">Live 3D Lahore Grid · Drag to orbit or hover any neighborhood</span></span>
         </div>
       </div>
-      <div class="areas-grid">
-        ${visibleAreas.map(({area, node, count}) => `
-          <button type="button" class="area-card" data-area-node="${node.id}" data-area-name="${safe(area)}" data-area-count="${count}">
-            <div class="area-card-top">
-              <strong>${safe(area)}</strong>
-              <span class="area-badge">${count} shops</span>
-            </div>
-            <small>${icon('MapPin')} ${safe(node.name)}</small>
-          </button>`).join('')}
+      <div class="categories-stage is-carousel areas-stage" id="areas-stage">
+        <div class="areas-track" id="areas-track">
+          ${[...visibleAreas, ...visibleAreas].map(({area, node, count}, idx) => {
+            const isClone = idx >= visibleAreas.length;
+            return `
+            <button type="button" class="area-card" tabindex="${isClone ? -1 : 0}" ${isClone ? 'aria-hidden="true"' : ''} data-area-node="${node.id}" data-area-name="${safe(area)}" data-area-count="${count}">
+              <div class="area-card-inner">
+                <span class="cat-glare" aria-hidden="true"></span>
+                <div class="area-card-top">
+                  <strong>${safe(area)}</strong>
+                  <span class="area-badge">${count} shops</span>
+                </div>
+                <small>${icon('MapPin')} ${safe(node.name)}</small>
+              </div>
+            </button>`;
+          }).join('')}
+        </div>
       </div>
     </section>` : ''}
 
@@ -653,10 +669,8 @@ function renderHome(version) {
   };
   bindHomePicks(app);
 
-  function mountDepartmentShowcase() {
-    const stage = document.querySelector('#dept-stage');
-    const track = document.querySelector('#home-categories-grid');
-    if (!stage || !track || activeHomeDept !== 'all') return { dispose() {} };
+  function mountRibbonShowcase({ stage, track, prevBtn, nextBtn, toggleBtn, speed = 36, setDragged }) {
+    if (!stage || !track) return { dispose() {} };
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return { dispose() {} };
 
     let offset = 0;
@@ -685,10 +699,10 @@ function renderHome(version) {
     };
 
     const onDown = e => {
-      if (e.pointerType === 'touch') return; // handled by touch events for clean axis lock
+      if (e.pointerType === 'touch') return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       dragging = true;
-      catDragged = false;
+      setDragged(false);
       startX = e.clientX;
       lastX = e.clientX;
       vel = 0;
@@ -698,7 +712,7 @@ function renderHome(version) {
       if (!dragging || e.pointerType === 'touch') return;
       const dx = e.clientX - lastX;
       lastX = e.clientX;
-      if (Math.abs(e.clientX - startX) > 7) catDragged = true;
+      if (Math.abs(e.clientX - startX) > 7) setDragged(true);
       offset -= dx;
       vel = -dx * 0.9;
       wrap();
@@ -707,10 +721,9 @@ function renderHome(version) {
       if (!dragging) return;
       dragging = false;
       stage.classList.remove('is-dragging');
-      setTimeout(() => { catDragged = false; }, 60);
+      setTimeout(() => { setDragged(false); }, 60);
     };
 
-    // Smooth mobile touch swipe with horizontal/vertical axis lock
     const onTouchStart = e => {
       if (e.touches.length !== 1) return;
       const t = e.touches[0];
@@ -718,7 +731,7 @@ function renderHome(version) {
       startY = t.clientY;
       lastX = t.clientX;
       touchLocked = null;
-      catDragged = false;
+      setDragged(false);
       vel = 0;
     };
     const onTouchMove = e => {
@@ -732,7 +745,7 @@ function renderHome(version) {
       if (touchLocked === 'x') {
         e.preventDefault();
         dragging = true;
-        catDragged = true;
+        setDragged(true);
         const dx = t.clientX - lastX;
         lastX = t.clientX;
         offset -= dx;
@@ -743,10 +756,9 @@ function renderHome(version) {
     const onTouchEnd = () => {
       dragging = false;
       touchLocked = null;
-      setTimeout(() => { catDragged = false; }, 60);
+      setTimeout(() => { setDragged(false); }, 60);
     };
 
-    // Trackpad 2-finger horizontal swipe / Shift+Wheel works even when paused or hovering
     const onWheel = e => {
       const horiz = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : (e.shiftKey ? e.deltaY : 0);
       if (!horiz) return;
@@ -759,10 +771,6 @@ function renderHome(version) {
     const onEnter = () => { hovering = true; };
     const onLeave = () => { hovering = false; };
     const nudge = dir => { vel += dir * 32; };
-
-    const prevBtn = document.querySelector('#dept-prev');
-    const nextBtn = document.querySelector('#dept-next');
-    const toggleBtn = document.querySelector('#dept-toggle');
     const onPrev = () => nudge(-1);
     const onNext = () => nudge(1);
     const onToggle = () => {
@@ -810,17 +818,16 @@ function renderHome(version) {
           vel = 0;
         }
         if (!hovering && !paused) {
-          offset += 36 * dt;
+          offset += speed * dt;
         }
         wrap();
       }
 
       track.style.transform = `translate3d(${-offset.toFixed(2)}px,0,0)`;
 
-      // Crisp 3D perspective depth along the horizontal stage (zero blur!)
       const stageRect = stage.getBoundingClientRect();
       const centerX = stageRect.left + stageRect.width * 0.5;
-      const halfSpan = Math.max(240, stageRect.width * 0.55);
+      const halfSpan = Math.max(220, stageRect.width * 0.55);
       const cards = track.children;
       for (let i = 0; i < cards.length; i++) {
         const card = cards[i];
@@ -870,6 +877,19 @@ function renderHome(version) {
     };
   }
 
+  function mountDepartmentShowcase() {
+    if (activeHomeDept !== 'all') return { dispose() {} };
+    return mountRibbonShowcase({
+      stage: document.querySelector('#dept-stage'),
+      track: document.querySelector('#home-categories-grid'),
+      prevBtn: document.querySelector('#dept-prev'),
+      nextBtn: document.querySelector('#dept-next'),
+      toggleBtn: document.querySelector('#dept-toggle'),
+      speed: 36,
+      setDragged(v) { catDragged = v; },
+    });
+  }
+
   const catGrid = document.querySelector('#home-categories-grid');
   const catStage = document.querySelector('#dept-stage');
   const deptNavBtns = document.querySelector('#dept-nav-btns');
@@ -900,21 +920,43 @@ function renderHome(version) {
     }
   }));
 
+  let areaDragged = false;
   const areasLabel = document.querySelector('#areas-3d-label');
   const defaultAreasLabel = 'Live 3D Lahore Grid · Drag to orbit or hover any neighborhood';
   app.querySelectorAll('[data-area-node]').forEach(btn => {
-    btn.addEventListener('click', () => {
+    const glare = btn.querySelector('.cat-glare');
+    btn.addEventListener('click', event => {
+      if (areaDragged) { event.preventDefault(); event.stopPropagation(); return; }
       buyer.start = Number(btn.dataset.areaNode);
       buyer.customOrigin = null;
       buyer.term = '';
       buyer.product = null;
       location.hash = '#buyer';
     });
+    btn.addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch') return;
+      const r = btn.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+      btn.dataset.tiltX = (-ny * 6.5).toFixed(2);
+      btn.dataset.tiltY = (nx * 8.0).toFixed(2);
+      btn.classList.add('is-tilting');
+      if (glare) {
+        glare.style.setProperty('--gx', `${((nx + 1) * 50).toFixed(1)}%`);
+        glare.style.setProperty('--gy', `${((ny + 1) * 50).toFixed(1)}%`);
+        glare.style.opacity = '1';
+      }
+    }, { passive: true });
     btn.addEventListener('pointerenter', () => {
       areas3D?.focusArea?.(btn.dataset.areaName);
       if (areasLabel) areasLabel.textContent = `${btn.dataset.areaName} · ${btn.dataset.areaCount} live shops mapped on GPS`;
     });
     btn.addEventListener('pointerleave', () => {
+      delete btn.dataset.tiltX;
+      delete btn.dataset.tiltY;
+      btn.classList.remove('is-tilting');
+      if (glare) glare.style.opacity = '0';
       areas3D?.focusArea?.(null);
       if (areasLabel) areasLabel.textContent = defaultAreasLabel;
     });
@@ -952,6 +994,16 @@ function renderHome(version) {
     document.querySelector('#areas-3d-stage'),
     visibleAreas.map(({area, node, count}) => ({area, lat: node.lat, lng: node.lng, count})),
   );
+  areasRibbon?.dispose?.();
+  areasRibbon = mountRibbonShowcase({
+    stage: document.querySelector('#areas-stage'),
+    track: document.querySelector('#areas-track'),
+    prevBtn: document.querySelector('#areas-prev'),
+    nextBtn: document.querySelector('#areas-next'),
+    toggleBtn: document.querySelector('#areas-toggle'),
+    speed: -30,
+    setDragged(v) { areaDragged = v; },
+  });
   deptShaders3D?.dispose?.();
   deptShaders3D = mountDepartmentShowcase();
   animateHomeScroll(app);
@@ -2920,6 +2972,8 @@ function renderRoute(focus = false) {
   activePage3D = null;
   areas3D?.dispose?.();
   areas3D = null;
+  areasRibbon?.dispose?.();
+  areasRibbon = null;
   deptShaders3D?.dispose?.();
   deptShaders3D = null;
   if (dialog.open) dialog.close();
