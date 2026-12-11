@@ -270,6 +270,7 @@ function renderHome(version) {
       <article class="category-card" ${isClone ? 'aria-hidden="true"' : ''}>
         <div class="cat-media" data-home-pick="${safe(cat.sample)}" role="button" tabindex="${isClone ? -1 : 0}" aria-label="Browse ${safe(cat.category)}">
           <img src="${safe(cat.image)}" alt="${safe(cat.category)} essentials" loading="lazy" decoding="async" draggable="false" width="640" height="360">
+          <span class="cat-glare" aria-hidden="true"></span>
           <span class="cat-media-badge">${icon(cat.glyph)} ${count} products</span>
         </div>
         <div class="cat-body">
@@ -601,6 +602,43 @@ function renderHome(version) {
         });
       }
     });
+
+    // Interactive 3D Magnetic Tilt + Glass Spotlight Glare + Inner Photo Parallax on Hover/Pointer Move
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      scope.querySelectorAll('.category-card').forEach(card => {
+        const img = card.querySelector('.cat-media img');
+        const glare = card.querySelector('.cat-glare');
+        card.addEventListener('pointermove', e => {
+          if (e.pointerType === 'touch') return;
+          const r = card.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+          const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+          card.dataset.tiltX = (-ny * 7.5).toFixed(2);
+          card.dataset.tiltY = (nx * 9.5).toFixed(2);
+          card.classList.add('is-tilting');
+          if (img) {
+            img.style.transform = `scale(1.08) translate3d(${(-nx * 7).toFixed(1)}px, ${(-ny * 5).toFixed(1)}px, 0)`;
+          }
+          if (glare) {
+            glare.style.setProperty('--gx', `${((nx + 1) * 50).toFixed(1)}%`);
+            glare.style.setProperty('--gy', `${((ny + 1) * 50).toFixed(1)}%`);
+            glare.style.opacity = '1';
+          }
+          if (!card.closest('.categories-track')) {
+            card.style.transform = `perspective(1000px) translateY(-4px) rotateX(${card.dataset.tiltX}deg) rotateY(${card.dataset.tiltY}deg)`;
+          }
+        }, { passive: true });
+        card.addEventListener('pointerleave', () => {
+          delete card.dataset.tiltX;
+          delete card.dataset.tiltY;
+          card.classList.remove('is-tilting');
+          if (img) img.style.transform = '';
+          if (glare) glare.style.opacity = '0';
+          if (!card.closest('.categories-track')) card.style.transform = '';
+        }, { passive: true });
+      });
+    }
   };
   bindHomePicks(app);
 
@@ -779,10 +817,13 @@ function renderHome(version) {
         if (r.right < stageRect.left - 80 || r.left > stageRect.right + 80) continue;
         const cardCenter = r.left + r.width * 0.5;
         const norm = Math.max(-1.2, Math.min(1.2, (cardCenter - centerX) / halfSpan));
-        const rotY = (-norm * 8.5).toFixed(2);
-        const scale = (1.015 - Math.abs(norm) * 0.045).toFixed(4);
-        const lift = (-Math.max(0, 1 - Math.abs(norm)) * 4).toFixed(1);
-        card.style.transform = `perspective(1100px) translateY(${lift}px) rotateY(${rotY}deg) scale(${scale})`;
+        const tx = parseFloat(card.dataset.tiltX || '0');
+        const ty = parseFloat(card.dataset.tiltY || '0');
+        const rotY = (-norm * 7.5 + ty).toFixed(2);
+        const rotX = tx.toFixed(2);
+        const scale = ((card.classList.contains('is-tilting') ? 1.03 : 1.015) - Math.abs(norm) * 0.04).toFixed(4);
+        const lift = (-Math.max(0, 1 - Math.abs(norm)) * 4 - (card.classList.contains('is-tilting') ? 4 : 0)).toFixed(1);
+        card.style.transform = `perspective(1100px) translateY(${lift}px) rotateX(${rotX}deg) rotateY(${rotY}deg) scale(${scale})`;
       }
     }
     rafId = requestAnimationFrame(tick);
