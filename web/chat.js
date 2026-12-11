@@ -193,7 +193,7 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
   function appendBubble(role, text, extras = {}) {
     const wrap = document.createElement('div');
     wrap.className = `ai-msg ${role}`;
-    wrap.innerHTML = `<div class="ai-bubble">${formatMarkdownLight(text)}</div>
+    wrap.innerHTML = `<div class="ai-bubble" dir="auto">${formatMarkdownLight(text)}</div>
       ${renderBasketHtml(extras.basketPlan)}
       ${renderOrderCardHtml(extras.orderStatus)}
       ${renderShopCardsHtml(extras.cards)}`;
@@ -243,7 +243,7 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: text,
-          history: history.slice(-6),
+          history: history.slice(-10),
           role: ctx.role,
           startNode: ctx.startNode,
           area: ctx.area,

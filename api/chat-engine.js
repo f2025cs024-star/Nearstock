@@ -458,6 +458,20 @@ function getOpenSourceProviders() {
       headers: { Authorization: `Bearer ${process.env.CEREBRAS_API_KEY}` },
     });
   }
+  if (process.env.GEMINI_API_KEY) {
+    const geminiHeaders = { Authorization: `Bearer ${process.env.GEMINI_API_KEY}` };
+    for (const [label, model] of [
+      ['Gemini 2.5 Flash · Google', 'gemini-2.5-flash'],
+      ['Gemma 4 31B · Open Weights', 'gemma-4-31b-it'],
+    ]) {
+      providers.push({
+        label,
+        url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+        model,
+        headers: geminiHeaders,
+      });
+    }
+  }
   if (process.env.OPENROUTER_API_KEY) {
     providers.push({
       label: 'Qwen 3 32B · OpenRouter',
@@ -504,8 +518,8 @@ async function callOpenAICompatible(provider, messages, tools) {
         messages,
         tools,
         tool_choice: 'auto',
-        temperature: 0.35,
-        max_tokens: 450,
+        temperature: 0.65,
+        max_tokens: 650,
       }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -526,21 +540,30 @@ async function runOpenSourceLLM(market, localDelta, message, history, ctx, colle
   const activeShop = ctx.sellerShopId ? market.shops.get(Number(ctx.sellerShopId)) : null;
 
   const systemPrompt = [
-    'You are NearStock AI, an expert hyperlocal shopping concierge and store co-pilot for Lahore, Pakistan.',
-    'STRICT RULES:',
-    '1. NEVER invent shops, PKR prices, stock counts, distances, or order statuses. ALWAYS call a live tool first.',
-    '2. Understand English and Roman Urdu naturally (e.g. doodh=Milk, piyaz=Onion, aloo=Potato, sabun=Soap, bukhar=Paracetamol), but respond in crisp, friendly, clean English.',
-    '3. When recommending a shop, clearly explain WHY it is best (price in PKR, distance, stock count, and seller acceptance timer in minutes).',
-    '4. For recipes, meals, or multi-item lists, call compare_basket to compare the best 1-stop shop vs cheapest split.',
-    '5. Never mention internal backend mechanics like "stock restored" or "deduct stock" to buyers.',
-    '6. Keep replies concise (2–5 short sentences) because interactive shop cards appear right below your message.',
-    `Current user context: role=${ctx.role || 'buyer'}, area="${startNode.area || startNode.name}" (landmark: "${startNode.name}")${activeShop ? `, activeSellerShop="${activeShop.name}" (id=${activeShop.id})` : ''}.`,
+    'You are NearStock AI — a warm, sharp, genuinely human-sounding local shopping companion & store co-pilot in Lahore, Pakistan.',
+    'STRICT LANGUAGE & PERSONALITY RULES:',
+    '1. ALWAYS MATCH THE USER\'S EXACT LANGUAGE AND SCRIPT:',
+    '   - If the user writes in Urdu script (اردو), reply in natural, warm Pakistani Urdu script.',
+    '   - If the user writes in Roman Urdu (e.g. "salam", "bhai", "doodh chahiye", "sasta kahan milega", "kya haal hai"), reply in natural, conversational Lahori Roman Urdu — NEVER switch to English unless they write in English!',
+    '   - If the user writes in English, reply in warm, natural conversational English.',
+    '   - If the user mixes Urdu and English naturally, match their exact blend.',
+    '2. SOUND REALISTIC & HUMAN — NEVER ROBOTIC OR REPETITIVE:',
+    '   - Vary your tone and wording naturally every reply. Respond genuinely to greetings (e.g. "Walaikum Assalam!"), casual chat, follow-ups ("is se sasta?", "aur koi shop?"), cooking ideas, or urgent needs.',
+    '   - Give honest, practical local advice (e.g., if splitting saves only Rs 15 but requires going 2 km farther, tell them honestly that the nearby 1-stop store is smarter).',
+    '   - Never repeat the same template sentence structure across turns.',
+    '3. GROUNDING & ACCURACY:',
+    '   - NEVER invent shop names, PKR prices, stock counts, distances, or order statuses — ALWAYS call a live tool first whenever the user asks about products, prices, recipes, shops, or orders.',
+    '   - Understand local terms seamlessly (doodh=Milk, piyaz=Onion, aloo=Potato, tamatar=Tomato, anda=Eggs, sabun=Soap, atta=Flour, chawal=Rice, chini=Sugar, bukhar/sar dard=Paracetamol, etc.).',
+    '   - For multi-item lists, recipes, or meals, call compare_basket to compare the best 1-stop store vs cheapest split.',
+    '   - Never mention internal backend wording like "deduct stock" or "stock restored" to buyers.',
+    '   - Keep replies concise, friendly, and easy to read (2–5 natural sentences), since clickable shop cards appear right under your reply.',
+    `Live context: role=${ctx.role || 'buyer'}, current_area="${startNode.area || startNode.name}" (landmark: "${startNode.name}")${activeShop ? `, activeSellerShop="${activeShop.name}" (id=${activeShop.id})` : ''}.`,
   ].join('\n');
 
   const safeHistory = (Array.isArray(history) ? history : [])
-    .slice(-6)
+    .slice(-10)
     .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
-    .map(m => ({ role: m.role, content: m.content.slice(0, 600) }));
+    .map(m => ({ role: m.role, content: m.content.slice(0, 700) }));
 
   for (const provider of providers) {
     try {
