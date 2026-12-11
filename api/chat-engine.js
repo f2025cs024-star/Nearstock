@@ -433,12 +433,22 @@ function executeTool(name, args, market, localDelta, ctx, collector) {
 function getOpenSourceProviders() {
   const providers = [];
   if (process.env.GROQ_API_KEY) {
-    providers.push({
-      label: 'Llama 3.3 70B · Groq',
-      url: 'https://api.groq.com/openai/v1/chat/completions',
-      model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
-      headers: { Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
-    });
+    const groqHeaders = { Authorization: `Bearer ${process.env.GROQ_API_KEY}` };
+    const groqModels = process.env.GROQ_MODEL
+      ? [[`${process.env.GROQ_MODEL} · Groq`, process.env.GROQ_MODEL]]
+      : [
+          ['Qwen 3.8 27B · Groq', 'qwen/qwen3.8-27b'],
+          ['GPT-OSS 120B · Groq', 'openai/gpt-oss-120b'],
+          ['GPT-OSS 20B · Groq', 'openai/gpt-oss-20b'],
+        ];
+    for (const [label, model] of groqModels) {
+      providers.push({
+        label,
+        url: 'https://api.groq.com/openai/v1/chat/completions',
+        model,
+        headers: groqHeaders,
+      });
+    }
   }
   if (process.env.CEREBRAS_API_KEY) {
     providers.push({
@@ -541,12 +551,16 @@ async function runOpenSourceLLM(market, localDelta, message, history, ctx, colle
       ];
       for (let round = 0; round < 3; round++) {
         const replyMsg = await callOpenAICompatible(provider, convo, TOOL_SCHEMAS);
-        convo.push(replyMsg);
         if (!replyMsg.tool_calls || !replyMsg.tool_calls.length) {
           const clean = String(replyMsg.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
           if (clean) return { reply: clean, engine: provider.label };
           break;
         }
+        convo.push({
+          role: 'assistant',
+          content: replyMsg.content || '',
+          tool_calls: replyMsg.tool_calls,
+        });
         for (const call of replyMsg.tool_calls.slice(0, 4)) {
           let parsedArgs = {};
           try { parsedArgs = JSON.parse(call.function.arguments || '{}'); } catch {}
