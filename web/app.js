@@ -1525,10 +1525,30 @@ function renderSeller(skipHeroAnim = false) {
   const totalValuePKR = Math.round(rows.reduce((sum, r) => sum + ((r.listing.quantity || 0) * r.listing.price) / 100, 0));
 
   const listedProductIds = new Set(rows.map(r => r.product.id));
-  const priorityNames = ['Milk', 'Bread', 'Eggs', 'Soap', 'Onion', 'Potato', 'Tomato', 'Rice', 'Cooking Oil', 'AA Batteries', 'Paracetamol', 'Shampoo', 'Toothpaste', 'Sugar'];
+  const shopCat = (shop.category || '').toLowerCase();
+  const allowedCats = shopCat.includes('hardware')
+    ? ['Hardware', 'Electronics', 'Household']
+    : shopCat.includes('electr')
+      ? ['Electronics', 'Hardware', 'Household']
+      : shopCat.includes('pharm') || shopCat.includes('med') || shopCat.includes('chemist')
+        ? ['First aid', 'Personal care', 'Baby care']
+        : shopCat.includes('fruit') || shopCat.includes('veg') || shopCat.includes('produce') || shopCat.includes('mandi')
+          ? ['Fresh produce', 'Groceries']
+          : shopCat.includes('meat') || shopCat.includes('poultry') || shopCat.includes('butcher')
+            ? ['Meat & poultry']
+            : shopCat.includes('bakery') || shopCat.includes('dairy')
+              ? ['Dairy & eggs', 'Groceries']
+              : shopCat.includes('station') || shopCat.includes('book')
+                ? ['Stationery', 'Electronics']
+                : shopCat.includes('pet')
+                  ? ['Pet supplies']
+                  : ['Groceries', 'Dairy & eggs', 'Fresh produce', 'Home cleaning', 'Household', 'Kitchen', 'Personal care', 'Baby care'];
+  const allowedSet = new Set(allowedCats);
+  const matchingCatalog = data.products.filter(p => allowedSet.has(p.category));
+  const priorityNames = ['Milk', 'Bread', 'Eggs', 'Soap', 'Onion', 'Potato', 'Tomato', 'Rice', 'Cooking Oil', 'AA Batteries', 'LED Bulb', 'Electrical Tape', 'Super Glue', 'Padlock', 'USB-C Cable', 'Phone Charger', 'Power Bank', 'Paracetamol', 'Shampoo', 'Toothpaste', 'Sugar'];
   const missingSuggestions = [
-    ...priorityNames.map(name => data.products.find(p => p.name === name)).filter(Boolean),
-    ...data.products,
+    ...priorityNames.map(name => matchingCatalog.find(p => p.name === name)).filter(Boolean),
+    ...matchingCatalog,
   ].filter((p, idx, arr) => !listedProductIds.has(p.id) && arr.findIndex(x => x.id === p.id) === idx).slice(0, 6);
 
   const catCounts = new Map();
