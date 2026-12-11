@@ -9,7 +9,7 @@ import {
 } from './motion.js';
 import { initAiAssistant } from './chat.js';
 import {
-  initAmbient3D, mountNetworkRadar3D, mountSellerPrism3D, mountWelcomeShowcase3D,
+  initAmbient3D, mountNetworkRadar3D, mountSellerPrism3D, mountWelcomeShowcase3D, mountAreasShowcase3D,
 } from './three-scenes.js';
 
 const app = document.querySelector('#app');
@@ -22,6 +22,7 @@ const toast = document.querySelector('#toast');
 let data, activeMap, toastTimer, placeholderTimer, orderCountdownTimer;
 let ambient3D = null;
 let activePage3D = null;
+let areas3D = null;
 let deptShaders3D = null;
 let navigation = 0;
 let cleanupFullscreen = null;
@@ -384,9 +385,15 @@ function renderHome(version) {
         </div>
         <a class="text-button" href="#buyer">All ${areaCount} areas ${icon('ArrowRight')}</a>
       </div>
+      <div class="areas-3d-banner">
+        <div class="areas-3d-stage" id="areas-3d-stage" aria-hidden="true"></div>
+        <div class="areas-3d-hud">
+          <span class="areas-3d-pill"><span class="eyebrow-dot"></span> <span id="areas-3d-label">Live 3D Lahore Grid · Drag to orbit or hover any neighborhood</span></span>
+        </div>
+      </div>
       <div class="areas-grid">
         ${visibleAreas.map(({area, node, count}) => `
-          <button type="button" class="area-card" data-area-node="${node.id}">
+          <button type="button" class="area-card" data-area-node="${node.id}" data-area-name="${safe(area)}" data-area-count="${count}">
             <div class="area-card-top">
               <strong>${safe(area)}</strong>
               <span class="area-badge">${count} shops</span>
@@ -893,13 +900,33 @@ function renderHome(version) {
     }
   }));
 
-  app.querySelectorAll('[data-area-node]').forEach(btn => btn.addEventListener('click', () => {
-    buyer.start = Number(btn.dataset.areaNode);
-    buyer.customOrigin = null;
-    buyer.term = '';
-    buyer.product = null;
-    location.hash = '#buyer';
-  }));
+  const areasLabel = document.querySelector('#areas-3d-label');
+  const defaultAreasLabel = 'Live 3D Lahore Grid · Drag to orbit or hover any neighborhood';
+  app.querySelectorAll('[data-area-node]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      buyer.start = Number(btn.dataset.areaNode);
+      buyer.customOrigin = null;
+      buyer.term = '';
+      buyer.product = null;
+      location.hash = '#buyer';
+    });
+    btn.addEventListener('pointerenter', () => {
+      areas3D?.focusArea?.(btn.dataset.areaName);
+      if (areasLabel) areasLabel.textContent = `${btn.dataset.areaName} · ${btn.dataset.areaCount} live shops mapped on GPS`;
+    });
+    btn.addEventListener('pointerleave', () => {
+      areas3D?.focusArea?.(null);
+      if (areasLabel) areasLabel.textContent = defaultAreasLabel;
+    });
+    btn.addEventListener('focus', () => {
+      areas3D?.focusArea?.(btn.dataset.areaName);
+      if (areasLabel) areasLabel.textContent = `${btn.dataset.areaName} · ${btn.dataset.areaCount} live shops mapped on GPS`;
+    });
+    btn.addEventListener('blur', () => {
+      areas3D?.focusArea?.(null);
+      if (areasLabel) areasLabel.textContent = defaultAreasLabel;
+    });
+  });
 
   const viewport = document.querySelector('#hero-map');
   activeMap = createMap(viewport, data, {
@@ -920,6 +947,11 @@ function renderHome(version) {
   bindFullscreen(document.querySelector('#hero-map-shell'), document.querySelector('#hero-fullscreen'), activeMap);
   activePage3D?.dispose?.();
   activePage3D = mountNetworkRadar3D(document.querySelector('#home-radar-3d'));
+  areas3D?.dispose?.();
+  areas3D = mountAreasShowcase3D(
+    document.querySelector('#areas-3d-stage'),
+    visibleAreas.map(({area, node, count}) => ({area, lat: node.lat, lng: node.lng, count})),
+  );
   deptShaders3D?.dispose?.();
   deptShaders3D = mountDepartmentShowcase();
   animateHomeScroll(app);
@@ -2886,6 +2918,8 @@ function renderRoute(focus = false) {
   activeMap = null;
   activePage3D?.dispose?.();
   activePage3D = null;
+  areas3D?.dispose?.();
+  areas3D = null;
   deptShaders3D?.dispose?.();
   deptShaders3D = null;
   if (dialog.open) dialog.close();

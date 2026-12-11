@@ -113,17 +113,17 @@ export function initAmbient3D(host) {
     const linesMesh = new THREE.LineSegments(lineGeo, lineMat);
     root.add(linesMesh);
 
-    // Subtle floating translucent glass icosahedrons in deep background
+    // Subtle floating translucent glass icosahedrons + gentle 3D topographic wave in deep background
     const orbGeo = new THREE.IcosahedronGeometry(1.5, 2);
     const orbMat = new THREE.MeshBasicMaterial({
       color: 0x0f6b56,
       wireframe: true,
       transparent: true,
-      opacity: 0.06,
+      opacity: 0.10,
     });
     const accents = [
-      { pos: [-7.5, 3.6, -5.5], scale: 1.35, speed: 0.0022 },
-      { pos: [8.2, -2.8, -6.2], scale: 1.75, speed: -0.0018 },
+      { pos: [-7.5, 3.6, -5.5], scale: 1.45, speed: 0.0022 },
+      { pos: [8.2, -2.8, -6.2], scale: 1.85, speed: -0.0018 },
     ].map(cfg => {
       const m = new THREE.Mesh(orbGeo, orbMat);
       m.position.set(...cfg.pos);
@@ -133,21 +133,39 @@ export function initAmbient3D(host) {
       return m;
     });
 
+    const waveGeo = new THREE.PlaneGeometry(34, 18, isMobile ? 16 : 26, isMobile ? 8 : 12);
+    const waveMat = new THREE.MeshBasicMaterial({
+      color: 0x0f6b56,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.075,
+      depthWrite: false,
+    });
+    const waveMesh = new THREE.Mesh(waveGeo, waveMat);
+    waveMesh.rotation.x = -Math.PI * 0.36;
+    waveMesh.position.set(0, -4.8, -6.5);
+    root.add(waveMesh);
+    const waveBaseY = Float32Array.from(waveGeo.attributes.position.array);
+
     applyTheme = dark => {
       if (dark) {
         pointMat.color.setHex(0x34d399);
-        pointMat.opacity = 0.52;
+        pointMat.opacity = 0.72;
         lineMat.color.setHex(0x10b981);
-        lineMat.opacity = 0.16;
+        lineMat.opacity = 0.24;
         orbMat.color.setHex(0x34d399);
-        orbMat.opacity = 0.085;
+        orbMat.opacity = 0.13;
+        waveMat.color.setHex(0x34d399);
+        waveMat.opacity = 0.10;
       } else {
         pointMat.color.setHex(0x0f6b56);
-        pointMat.opacity = 0.34;
+        pointMat.opacity = 0.52;
         lineMat.color.setHex(0x0f6b56);
-        lineMat.opacity = 0.11;
+        lineMat.opacity = 0.18;
         orbMat.color.setHex(0x0f6b56);
-        orbMat.opacity = 0.055;
+        orbMat.opacity = 0.095;
+        waveMat.color.setHex(0x0f6b56);
+        waveMat.opacity = 0.07;
       }
     };
     applyTheme(isDark());
@@ -220,6 +238,15 @@ export function initAmbient3D(host) {
         m.rotation.x += m.userData.speed * 0.6;
       }
 
+      // Gentle silk-like 3D topography undulation in deep background
+      const wArr = waveGeo.attributes.position.array;
+      for (let i = 0; i < wArr.length; i += 3) {
+        const bx = waveBaseY[i];
+        const by = waveBaseY[i + 1];
+        wArr[i + 2] = Math.sin(bx * 0.35 + t * 0.55) * Math.cos(by * 0.32 - t * 0.4) * 0.65;
+      }
+      waveGeo.attributes.position.needsUpdate = true;
+
       // Smooth scroll-linked camera glide + subtle pointer parallax
       camera.position.x += (pointerX * 0.85 - camera.position.x) * 0.04;
       camera.position.y += (-pointerY * 0.55 - smoothScroll * 2.2 - camera.position.y) * 0.04;
@@ -239,6 +266,7 @@ export function initAmbient3D(host) {
       pointGeo.dispose(); pointMat.dispose();
       lineGeo.dispose(); lineMat.dispose();
       orbGeo.dispose(); orbMat.dispose();
+      waveGeo.dispose(); waveMat.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     };
@@ -1499,6 +1527,353 @@ export function mountWelcomeShowcase3D(container) {
   return {
     setMood(next) { mood = next || 'idle'; },
     warpOut() { warping = true; },
+    dispose() { disposed = true; cleanup?.(); },
+  };
+}
+
+// ---------- 6. Home Lahore Neighborhoods 3D GPS Constellation Map ----------
+// Plots the 12 featured Lahore areas in their real-world GPS layout with glowing 3D beacons,
+// inter-area trade routes, live light pulses, drag-to-orbit, and card-hover spotlight sync.
+
+export function mountAreasShowcase3D(container, areas = []) {
+  if (!container || !areas.length || prefersReducedMotion()) {
+    return { focusArea() {}, dispose() {} };
+  }
+
+  let disposed = false;
+  let cleanup = null;
+  let focusedName = null;
+
+  loadThree().then(THREE => {
+    if (!THREE || disposed || !container.isConnected) return;
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'default' });
+    } catch {
+      return;
+    }
+
+    const rect = container.getBoundingClientRect();
+    const width = Math.max(260, rect.width || 680);
+    const height = Math.max(190, rect.height || 240);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 640 ? 1.5 : 2));
+    renderer.setSize(width, height);
+    renderer.setClearColor(0x000000, 0);
+    renderer.domElement.className = 'scene-3d-canvas';
+    renderer.domElement.setAttribute('aria-hidden', 'true');
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const getCam = (w, h) => {
+      const narrow = w < 560;
+      return {
+        fov: narrow ? 46 : 36,
+        y: narrow ? 6.2 : 5.0,
+        z: narrow ? 11.4 : 8.8,
+        aspect: w / Math.max(1, h),
+      };
+    };
+    let camCfg = getCam(width, height);
+    const camera = new THREE.PerspectiveCamera(camCfg.fov, camCfg.aspect, 0.1, 60);
+    camera.position.set(0, camCfg.y, camCfg.z);
+    camera.lookAt(0, 0.15, 0);
+
+    scene.add(new THREE.AmbientLight(0xdff7e8, 0.95));
+    const dirLight = new THREE.DirectionalLight(0x34d399, 2.3);
+    dirLight.position.set(5, 10, 6);
+    scene.add(dirLight);
+    const goldLight = new THREE.PointLight(0xfbbf24, 2.0, 22);
+    goldLight.position.set(-5, 4, -4);
+    scene.add(goldLight);
+
+    const stage = new THREE.Group();
+    scene.add(stage);
+
+    const disposables = [];
+
+    // Illuminated 3D Lahore topographic base grid
+    const plateGeo = new THREE.PlaneGeometry(11.6, 6.8);
+    const plateMat = new THREE.MeshStandardMaterial({
+      color: isDark() ? 0x07211a : 0x0b362b,
+      roughness: 0.8,
+      metalness: 0.2,
+      transparent: true,
+      opacity: isDark() ? 0.65 : 0.86,
+    });
+    const plate = new THREE.Mesh(plateGeo, plateMat);
+    plate.rotation.x = -Math.PI / 2;
+    plate.position.y = -0.02;
+    stage.add(plate);
+
+    const borderGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(11.6, 0.04, 6.8));
+    const borderMat = new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.45 });
+    stage.add(new THREE.LineSegments(borderGeo, borderMat));
+
+    const grid = new THREE.GridHelper(11.2, 16, 0x10b981, 0x0d4a3a);
+    grid.scale.z = 6.4 / 11.2;
+    grid.material.transparent = true;
+    grid.material.opacity = 0.38;
+    stage.add(grid);
+    disposables.push(plateGeo, plateMat, borderGeo, borderMat);
+
+    // Normalize real Lahore GPS coordinates into 3D stage coordinates
+    const valid = areas.filter(a => Number.isFinite(a.lat) && Number.isFinite(a.lng));
+    const lats = valid.map(a => a.lat);
+    const lngs = valid.map(a => a.lng);
+    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+    const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+    const spanLat = Math.max(0.01, maxLat - minLat);
+    const spanLng = Math.max(0.01, maxLng - minLng);
+
+    const stemGeo = new THREE.CylinderGeometry(0.032, 0.055, 1, 10);
+    const gemGeo = new THREE.OctahedronGeometry(0.22, 0);
+    const haloGeo = new THREE.RingGeometry(0.26, 0.34, 32);
+    disposables.push(stemGeo, gemGeo, haloGeo);
+
+    const beacons = valid.map((a, idx) => {
+      const nx = ((a.lng - minLng) / spanLng - 0.5) * 8.6;
+      const nz = (0.5 - (a.lat - minLat) / spanLat) * 4.6;
+      const h = 0.65 + Math.min(0.85, (a.count || 3) * 0.14);
+
+      const g = new THREE.Group();
+      g.position.set(nx, 0, nz);
+
+      const stemMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.72 });
+      const stem = new THREE.Mesh(stemGeo, stemMat);
+      stem.scale.y = h;
+      stem.position.y = h * 0.5;
+      g.add(stem);
+
+      const gemMat = new THREE.MeshPhysicalMaterial({
+        color: 0x34d399,
+        emissive: 0x0f6b56,
+        emissiveIntensity: 0.75,
+        roughness: 0.16,
+        metalness: 0.28,
+        clearcoat: 1,
+      });
+      const gem = new THREE.Mesh(gemGeo, gemMat);
+      gem.position.y = h + 0.24;
+      g.add(gem);
+
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: 0x6ee7b7,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.55,
+      });
+      const halo = new THREE.Mesh(haloGeo, haloMat);
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = 0.025;
+      g.add(halo);
+
+      stage.add(g);
+      disposables.push(stemMat, gemMat, haloMat);
+      return {
+        area: a.area,
+        x: nx,
+        z: nz,
+        baseH: h,
+        group: g,
+        stem,
+        stemMat,
+        gem,
+        gemMat,
+        halo,
+        haloMat,
+        phase: idx * 0.65,
+      };
+    });
+
+    // Connect each neighborhood to its 2 nearest neighbors with glowing arcs + light pulses
+    const edgesSeen = new Set();
+    const pulses = [];
+    const pulseGeo = new THREE.SphereGeometry(0.068, 10, 10);
+    const pulseMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const arcMat = new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.36 });
+    disposables.push(pulseGeo, pulseMat, arcMat);
+
+    beacons.forEach((b, i) => {
+      const neighbors = beacons
+        .map((other, j) => ({ j, d: Math.hypot(b.x - other.x, b.z - other.z) }))
+        .filter(n => n.j !== i)
+        .sort((p, q) => p.d - q.d)
+        .slice(0, 2);
+
+      for (const { j } of neighbors) {
+        const key = i < j ? `${i}-${j}` : `${j}-${i}`;
+        if (edgesSeen.has(key)) continue;
+        edgesSeen.add(key);
+        const o = beacons[j];
+        const p0 = new THREE.Vector3(b.x, b.baseH + 0.2, b.z);
+        const p2 = new THREE.Vector3(o.x, o.baseH + 0.2, o.z);
+        const mid = new THREE.Vector3((b.x + o.x) * 0.5, Math.max(b.baseH, o.baseH) + 0.9, (b.z + o.z) * 0.5);
+        const curve = new THREE.QuadraticBezierCurve3(p0, mid, p2);
+        const lGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24));
+        disposables.push(lGeo);
+        stage.add(new THREE.Line(lGeo, arcMat));
+
+        if (pulses.length < 10) {
+          const dot = new THREE.Mesh(pulseGeo, pulseMat);
+          stage.add(dot);
+          pulses.push({ dot, curve, offset: pulses.length * 0.11, speed: 0.26 + (pulses.length % 3) * 0.05 });
+        }
+      }
+    });
+
+    // Focus radar ring that jumps to whichever neighborhood card is hovered/selected
+    const focusRingGeo = new THREE.RingGeometry(0.42, 0.52, 48);
+    const focusRingMat = new THREE.MeshBasicMaterial({
+      color: 0xfbbf24,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0,
+    });
+    const focusRing = new THREE.Mesh(focusRingGeo, focusRingMat);
+    focusRing.rotation.x = -Math.PI / 2;
+    focusRing.position.y = 0.04;
+    stage.add(focusRing);
+    disposables.push(focusRingGeo, focusRingMat);
+
+    // Smooth mouse drag + mobile horizontal touch-swipe to orbit
+    let dragging = false;
+    let lastX = 0;
+    let orbitVel = 0;
+    let targetYaw = 0;
+    const onDown = e => {
+      if (e.pointerType === 'touch') return;
+      dragging = true;
+      lastX = e.clientX;
+    };
+    const onMove = e => {
+      if (!dragging || e.pointerType === 'touch') return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      orbitVel = dx * 0.006;
+      stage.rotation.y += orbitVel;
+    };
+    const onUp = () => { dragging = false; };
+
+    let touchStartX = 0, touchStartY = 0, touchLastX = 0, touchAxis = null;
+    const onTouchStart = e => {
+      if (e.touches.length !== 1) return;
+      touchStartX = touchLastX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      touchAxis = null;
+    };
+    const onTouchMove = e => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      if (!touchAxis && (Math.abs(t.clientX - touchStartX) > 6 || Math.abs(t.clientY - touchStartY) > 6)) {
+        touchAxis = Math.abs(t.clientX - touchStartX) >= Math.abs(t.clientY - touchStartY) ? 'x' : 'y';
+      }
+      if (touchAxis === 'x') {
+        e.preventDefault();
+        const dx = t.clientX - touchLastX;
+        touchLastX = t.clientX;
+        orbitVel = dx * 0.007;
+        stage.rotation.y += orbitVel;
+      }
+    };
+    const onTouchEnd = () => { touchAxis = null; };
+
+    container.addEventListener('pointerdown', onDown, { passive: true });
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', onUp, { passive: true });
+    container.addEventListener('touchstart', onTouchStart, { passive: true });
+    container.addEventListener('touchmove', onTouchMove, { passive: false });
+    container.addEventListener('touchend', onTouchEnd, { passive: true });
+
+    let inView = true;
+    const io = new IntersectionObserver(entries => {
+      inView = Boolean(entries[0]?.isIntersecting);
+    }, { threshold: 0.04 });
+    io.observe(container);
+
+    const ro = new ResizeObserver(() => {
+      if (!container.isConnected) return;
+      const r = container.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        camCfg = getCam(r.width, r.height);
+        camera.fov = camCfg.fov;
+        camera.aspect = camCfg.aspect;
+        camera.position.set(0, camCfg.y, camCfg.z);
+        camera.updateProjectionMatrix();
+        renderer.setSize(r.width, r.height);
+      }
+    });
+    ro.observe(container);
+
+    const emeraldCol = new THREE.Color(0x34d399);
+    const emeraldEm = new THREE.Color(0x0f6b56);
+    const goldCol = new THREE.Color(0xfbbf24);
+    const goldEm = new THREE.Color(0xd97706);
+
+    let rafId = 0;
+    function animate(now) {
+      if (disposed) return;
+      rafId = requestAnimationFrame(animate);
+      if (!inView || document.hidden) return;
+
+      const t = now * 0.001;
+      if (!dragging) {
+        orbitVel *= 0.93;
+        stage.rotation.y += 0.002 + orbitVel;
+      }
+
+      let activeBeacon = null;
+      for (const b of beacons) {
+        const isHot = focusedName && b.area === focusedName;
+        if (isHot) activeBeacon = b;
+        b.gemMat.color.lerp(isHot ? goldCol : emeraldCol, 0.12);
+        b.gemMat.emissive.lerp(isHot ? goldEm : emeraldEm, 0.12);
+        b.stemMat.color.lerp(isHot ? goldCol : emeraldCol, 0.12);
+        b.haloMat.color.lerp(isHot ? goldCol : emeraldCol, 0.12);
+
+        const targetScale = isHot ? 1.55 : 1.0;
+        b.gem.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.14);
+        b.gem.position.y = b.baseH + (isHot ? 0.52 : 0.24) + Math.sin(t * 2.4 + b.phase) * 0.07;
+        b.gem.rotation.y = t * (isHot ? 2.6 : 1.1) + b.phase;
+      }
+
+      if (activeBeacon) {
+        focusRing.position.x += (activeBeacon.x - focusRing.position.x) * 0.16;
+        focusRing.position.z += (activeBeacon.z - focusRing.position.z) * 0.16;
+        const p = (t * 1.1) % 1;
+        focusRing.scale.setScalar(0.8 + p * 2.2);
+        focusRingMat.opacity = (1 - p) * 0.85;
+      } else {
+        focusRingMat.opacity += (0 - focusRingMat.opacity) * 0.12;
+      }
+
+      for (const pl of pulses) {
+        const u = (t * pl.speed + pl.offset) % 1;
+        pl.dot.position.copy(pl.curve.getPoint(u));
+      }
+
+      camera.lookAt(0, 0.2, 0);
+      renderer.render(scene, camera);
+    }
+    rafId = requestAnimationFrame(animate);
+
+    cleanup = () => {
+      cancelAnimationFrame(rafId);
+      io.disconnect();
+      ro.disconnect();
+      container.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      container.removeEventListener('touchstart', onTouchStart);
+      container.removeEventListener('touchmove', onTouchMove);
+      container.removeEventListener('touchend', onTouchEnd);
+      for (const d of disposables) d.dispose();
+      renderer.dispose();
+    };
+  });
+
+  return {
+    focusArea(name) { focusedName = name || null; },
     dispose() { disposed = true; cleanup?.(); },
   };
 }
