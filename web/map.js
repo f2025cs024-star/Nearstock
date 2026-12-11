@@ -757,7 +757,21 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
     satellite,
   });
 
+  let lastOverlay = options;
+  let exitRecenterTimer = null;
+
+  function recenterToOrigin(animate = true) {
+    const origin = resolveOrigin(lastOverlay, nodes, data.defaultNode);
+    if (!origin || !Number.isFinite(origin.lat)) return;
+    if (animate) {
+      map.flyTo([origin.lat, origin.lng], 15, {duration: 0.5, easeLinearity: 0.25});
+    } else {
+      map.setView([origin.lat, origin.lng], 15, {animate: false});
+    }
+  }
+
   function paintOverlay(overlay) {
+    lastOverlay = overlay;
     routeLayer.clearLayers();
     focusLayer.clearLayers();
     baseShopsLayer.clearLayers();
@@ -978,15 +992,24 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
     },
     setFullscreen(enabled) {
       isFullscreen = Boolean(enabled);
+      clearTimeout(exitRecenterTimer);
       if (enabled) map.scrollWheelZoom.enable();
       else if (options.hero) map.scrollWheelZoom.disable();
       const refresh = () => map.invalidateSize({animate: false, pan: false});
       requestAnimationFrame(refresh);
       setTimeout(refresh, 80);
-      setTimeout(refresh, 260);
+      if (!enabled && options.hero) {
+        exitRecenterTimer = setTimeout(() => {
+          refresh();
+          recenterToOrigin(true);
+        }, 120);
+      } else {
+        setTimeout(refresh, 260);
+      }
     },
     disconnect() {
       clearTimeout(hintTimer);
+      clearTimeout(exitRecenterTimer);
       touchHint.remove();
       resizeObserver.disconnect();
       map.remove();
@@ -1168,7 +1191,9 @@ function createGoogleMapsEngine(google, container, data, nodes, shopsByNode, opt
     satellite,
   });
 
+  let lastOverlay = options;
   function paintOverlay(overlay) {
+    lastOverlay = overlay;
     clearLayers();
     const origin = resolveOrigin(overlay, nodes, data.defaultNode);
     const highlightNodes = new Set();
@@ -1346,7 +1371,16 @@ function createGoogleMapsEngine(google, container, data, nodes, shopsByNode, opt
     },
     setFullscreen(enabled) {
       map.setOptions({gestureHandling: enabled ? 'greedy' : (options.hero ? 'cooperative' : 'greedy')});
-      setTimeout(() => google.maps.event.trigger(map, 'resize'), 60);
+      setTimeout(() => {
+        google.maps.event.trigger(map, 'resize');
+        if (!enabled && options.hero) {
+          const origin = resolveOrigin(lastOverlay, nodes, data.defaultNode);
+          if (origin && Number.isFinite(origin.lat)) {
+            map.panTo({lat: origin.lat, lng: origin.lng});
+            map.setZoom(15);
+          }
+        }
+      }, 90);
     },
     disconnect() {
       clearLayers();
