@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {handleChatRequest} from './chat-engine.js';
 
 const EARTH_RADIUS = 6371000.0;
 const MAX_ID = 1000000;
@@ -1308,6 +1309,11 @@ export async function POST(request) {
       await saveRemoteDelta(localDelta);
       cachedDeltaRaw = JSON.stringify(localDelta);
       return jsonResponse({order, remainingQuantity: remaining});
+    }
+
+    if (route === 'chat') {
+      const chatRes = await handleChatRequest(market, localDelta, data);
+      return jsonResponse(chatRes);
     }
 
     return jsonResponse({error: 'Not found.'}, 404);

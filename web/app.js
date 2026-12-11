@@ -7,6 +7,7 @@ import {
   cleanupMotion, animateNavIndicator, animatePageEnter,
   animateHomeScroll, animateBuyerEnter, animateSellerScroll, animateSellerItems,
 } from './motion.js';
+import { initAiAssistant } from './chat.js';
 
 const app = document.querySelector('#app');
 const headerNav = document.querySelector('#header-nav');
@@ -2212,11 +2213,11 @@ function openPurchaseModal(match, product, startId) {
         <span>Pay at shop counter</span>
         <strong id="buy-total">${money(listing.price)}</strong>
       </div>
-      <p class="purchase-note">${icon('Clock3')} <strong>Shop acceptance window: ${acceptMins} min.</strong> Your reservation is sent to ${safe(shop.name)} for confirmation within ${acceptMins} min.</p>
+      <p class="purchase-note">${icon('Clock3')} <span><strong>Shop acceptance window: ${acceptMins} min.</strong> Your reservation is sent to ${safe(shop.name)} for confirmation within ${acceptMins} min.</span></p>
       <p class="inline-message" role="alert" hidden></p>
       <div class="dialog-actions">
         <button class="secondary" type="button" data-dismiss>Cancel</button>
-        <button class="primary" type="submit" id="buy-confirm-btn">${icon('ShoppingBasket')} Confirm &amp; deduct stock</button>
+        <button class="primary" type="submit" id="buy-confirm-btn">${icon('ShoppingBasket')} Confirm reservation</button>
       </div>
     </form>`;
 
@@ -2707,6 +2708,47 @@ async function startApp() {
     }
     document.querySelector('#footer-area').textContent = `${data.neighborhood} · ${data.shops.length} local shops`;
     renderRoute();
+    initAiAssistant({
+      getContext() {
+        const hash = location.hash.slice(1);
+        const role = hash === 'seller' ? 'seller' : 'buyer';
+        const curNode = locationNode(buyer.start);
+        return {
+          role,
+          startNode: buyer.start,
+          area: buyer.customOrigin?.area || curNode?.area || data.neighborhood,
+          sellerShopId: seller.shop || null,
+          sellerShopName: seller.data?.shop?.name || '',
+        };
+      },
+      buildMapsUrl(card) {
+        const dest = locationNode(card.shopNode);
+        return dest ? googleMapsDirectionsUrl(currentOriginFor(buyer.start), dest, card.shopName) : '';
+      },
+      onShowOnMap(card) {
+        const prod = data.products.find(p => p.id === card.productId);
+        if (prod) {
+          buyer.product = prod;
+          buyer.term = prod.name;
+        }
+        if (Number.isFinite(Number(card.shopNode))) {
+          const areaNode = data.nodes.find(n => n.area === card.area) || locationNode(card.shopNode);
+          if (areaNode) buyer.start = areaNode.id;
+        }
+        location.hash = '#buyer';
+      },
+      onReserveCard(card) {
+        const shop = data.shops.find(s => s.id === card.shopId);
+        const prod = data.products.find(p => p.id === card.productId);
+        if (!shop || !prod) return;
+        const syntheticMatch = {
+          shop,
+          listing: { product: prod.id, shop: shop.id, price: card.price, quantity: card.quantity, updated: '' },
+          distance: card.distance || 0,
+        };
+        openPurchaseModal(syntheticMatch, prod, buyer.start);
+      },
+    });
     if (!areaParam && !qParam) maybeShowRoleGate();
     if (!areaParam) autoDetectCurrentLocation();
   } catch (error) {
