@@ -105,6 +105,20 @@ const featuredAreas = [
   'DHA Phase 3', 'DHA Phase 5', 'DHA Phase 6', 'Lahore Cantt',
   'Faisal Town', 'WAPDA Town', 'Allama Iqbal Town', 'Bahria Town',
 ];
+const areaImages = {
+  'Gulberg III': './images/areas/gulberg-iii.webp',
+  'Johar Town': './images/areas/johar-town.webp',
+  'Model Town': './images/areas/model-town.webp',
+  'Garden Town': './images/areas/garden-town.webp',
+  'DHA Phase 3': './images/areas/dha-phase-3.webp',
+  'DHA Phase 5': './images/areas/dha-phase-5.webp',
+  'DHA Phase 6': './images/areas/dha-phase-6.webp',
+  'Lahore Cantt': './images/areas/lahore-cantt.webp',
+  'Faisal Town': './images/areas/faisal-town.webp',
+  'WAPDA Town': './images/areas/wapda-town.webp',
+  'Allama Iqbal Town': './images/areas/allama-iqbal-town.webp',
+  'Bahria Town': './images/areas/bahria-town.webp',
+};
 let activeHomeDept = 'all';
 
 const safe = value => String(value ?? '').replace(/[&<>"']/g, ch =>
@@ -369,14 +383,23 @@ function renderHome(version) {
         <a class="text-button" href="#buyer">All ${areaCount} areas ${icon('ArrowRight')}</a>
       </div>
       <div class="areas-grid">
-        ${visibleAreas.map(({area, node, count}) => `
+        ${visibleAreas.map(({area, node, count}) => {
+          const img = areaImages[area];
+          return `
           <button type="button" class="area-card" data-area-node="${node.id}">
-            <div class="area-card-top">
-              <strong>${safe(area)}</strong>
-              <span class="area-badge">${count} shops</span>
+            ${img ? `<div class="area-media">
+              <img src="${safe(img)}" alt="${safe(area)}, Lahore neighborhood" loading="lazy" decoding="async" width="640" height="360">
+              <span class="area-media-badge">${count} shops</span>
+            </div>` : ''}
+            <div class="area-body">
+              <div class="area-card-top">
+                <strong>${safe(area)}</strong>
+                ${!img ? `<span class="area-badge">${count} shops</span>` : `<span class="area-arrow">${icon('ArrowUpRight')}</span>`}
+              </div>
+              <small>${icon('MapPin')} ${safe(node.name)}</small>
             </div>
-            <small>${icon('MapPin')} ${safe(node.name)}</small>
-          </button>`).join('')}
+          </button>`;
+        }).join('')}
       </div>
     </section>` : ''}
 
@@ -637,7 +660,7 @@ function renderHome(version) {
   activePage3D?.dispose?.();
   activePage3D = mountNetworkRadar3D(document.querySelector('#home-radar-3d'));
   deptShaders3D?.dispose?.();
-  deptShaders3D = mountDepartmentShaders3D(document.querySelector('#home-categories-grid'));
+  deptShaders3D = mountDepartmentShaders3D(app.querySelector('.landing'));
   animateHomeScroll(app);
 }
 

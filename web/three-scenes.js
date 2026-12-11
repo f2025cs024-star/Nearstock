@@ -505,11 +505,15 @@ export function mountDepartmentShaders3D(gridContainer) {
 
     const loader = new THREE.TextureLoader();
     const textureCache = new Map();
-    const sharedGeo = new THREE.PlaneGeometry(2, 2, 18, 12);
+    const sharedGeo = new THREE.PlaneGeometry(1, 1, 24, 16);
+    const CAM_FOV = 30;
+    const CAM_Z = 3.5;
+    const VIS_H = 2 * CAM_Z * Math.tan(THREE.MathUtils.degToRad(CAM_FOV * 0.5));
 
     const vertexShader = `
       uniform float uTime;
       uniform float uHover;
+      uniform float uPhase;
       uniform vec2 uMouse;
       varying vec2 vUv;
       varying float vWave;
@@ -517,12 +521,14 @@ export function mountDepartmentShaders3D(gridContainer) {
         vUv = uv;
         vec3 pos = position;
         float dist = distance(uv, uMouse);
-        float ripple = sin(dist * 14.0 - uTime * 4.2) * exp(-dist * 3.4) * uHover;
-        float ambient = sin(uv.x * 3.2 + uTime * 0.9) * cos(uv.y * 2.6 - uTime * 0.7) * 0.014;
-        pos.z += ripple * 0.11 + ambient;
-        // Subtle 3D perspective tilt toward cursor
-        float tx = (uMouse.x - 0.5) * uHover * 0.12;
-        float ty = (uMouse.y - 0.5) * uHover * 0.10;
+        // Smooth tactile liquid depth ripple under cursor
+        float ripple = sin(dist * 11.5 - uTime * 3.6) * exp(-dist * 3.6) * uHover;
+        // Calm organic floating depth breath
+        float breath = sin(uv.x * 2.6 + uTime * 0.75 + uPhase) * cos(uv.y * 2.2 - uTime * 0.55) * 0.012;
+        pos.z += ripple * 0.09 + breath;
+        // Refined 3D magnetic tilt toward cursor
+        float tx = (uMouse.x - 0.5) * uHover * 0.14;
+        float ty = (uMouse.y - 0.5) * uHover * 0.11;
         pos.z += (uv.x - 0.5) * tx + (uv.y - 0.5) * ty;
         vWave = ripple;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
@@ -531,43 +537,76 @@ export function mountDepartmentShaders3D(gridContainer) {
 
     const fragmentShader = `
       uniform sampler2D uTex;
+      uniform float uTime;
       uniform float uHover;
       uniform float uDark;
+      uniform float uPhase;
+      uniform float uRadius;
       uniform vec2 uMouse;
       uniform vec2 uTexAspect;
+      uniform vec2 uBoxSize;
       varying vec2 vUv;
       varying float vWave;
-      void main() {
-        // Object-fit cover UV mapping
-        vec2 uv = vUv;
-        vec2 ratio = vec2(
-          min(uTexAspect.x / uTexAspect.y, 1.0),
-          min(uTexAspect.y / uTexAspect.x, 1.0)
-        );
-        uv = (uv - 0.5) * ratio + 0.5;
-        // Subtle zoom & liquid refraction on hover
-        uv = (uv - 0.5) * (1.0 - uHover * 0.055) + 0.5;
-        vec2 refr = vec2(vWave * 0.018, vWave * 0.014);
 
-        // Micro RGB chromatic dispersion along liquid ripple
-        float r = texture2D(uTex, uv + refr * 1.15).r;
-        float g = texture2D(uTex, uv + refr).g;
-        float b = texture2D(uTex, uv + refr * 0.85).b;
-        vec3 col = vec3(r, g, b);
+      void main() {
+        // Exact top rounded-corner clip matching card border-radius
+        vec2 px = vUv * uBoxSize;
+        float r = min(uRadius, min(uBoxSize.x, uBoxSize.y) * 0.45);
+        float alpha = 1.0;
+        if (px.y > uBoxSize.y - r) {
+          if (px.x < r) {
+            float d = length(px - vec2(r, uBoxSize.y - r));
+            alpha = 1.0 - smoothstep(r - 1.2, r + 0.4, d);
+          } else if (px.x > uBoxSize.x - r) {
+            float d = length(px - vec2(uBoxSize.x - r, uBoxSize.y - r));
+            alpha = 1.0 - smoothstep(r - 1.2, r + 0.4, d);
+          }
+        }
+        if (alpha < 0.01) discard;
+
+        // Exact CSS object-fit: cover UV mapping
+        vec2 uv = vUv;
+        float texA = uTexAspect.x;
+        float boxA = uTexAspect.y;
+        vec2 coverRatio = vec2(
+          min(boxA / texA, 1.0),
+          min(texA / boxA, 1.0)
+        );
+        uv = (uv - 0.5) * coverRatio + 0.5;
+
+        // Subtle ambient Ken-Burns breath + smooth hover zoom + cursor parallax shift
+        float breathZoom = 1.0 - 0.012 * (0.5 + 0.5 * sin(uTime * 0.65 + uPhase));
+        float hoverZoom = 1.0 - uHover * 0.055;
+        vec2 parallax = (uMouse - 0.5) * uHover * 0.022;
+        uv = (uv - 0.5) * (breathZoom * hoverZoom) + 0.5 - parallax;
+
+        // Micro refraction + subtle RGB lens polish on hover
+        vec2 refr = vec2(vWave * 0.012, vWave * 0.010);
+        float rr = texture2D(uTex, clamp(uv + refr * 1.15, 0.002, 0.998)).r;
+        float gg = texture2D(uTex, clamp(uv + refr, 0.002, 0.998)).g;
+        float bb = texture2D(uTex, clamp(uv + refr * 0.85, 0.002, 0.998)).b;
+        vec3 col = vec3(rr, gg, bb);
 
         // Dark-mode gentle toning
-        col *= mix(1.0, 0.88, uDark);
+        col *= mix(1.0, 0.90, uDark);
 
-        // Emerald/mint frosted specular sheen following cursor
-        float spot = exp(-distance(vUv, uMouse) * 3.1) * uHover;
-        col += vec3(0.28, 0.88, 0.66) * spot * 0.22;
-        col += vec3(0.85, 0.98, 0.78) * max(0.0, vWave) * 0.24;
+        // Slow, refined diagonal glass light sweep (asynchronous per card)
+        float sweepCycle = fract(uTime * 0.13 + uPhase * 0.19);
+        float sweepPos = sweepCycle * 2.6 - 0.8;
+        float diag = vUv.x * 0.78 + vUv.y * 0.45;
+        float sweep = exp(-pow((diag - sweepPos) * 7.5, 2.0)) * 0.12;
+        col += vec3(0.82, 0.98, 0.90) * sweep;
 
-        // Subtle bottom vignette for crisp badge legibility
-        float vig = smoothstep(0.55, 0.0, vUv.y);
-        col = mix(col, vec3(0.04, 0.14, 0.10), vig * mix(0.22, 0.48, uDark));
+        // Soft emerald-pearl specular highlight tracking cursor on hover
+        float spot = exp(-distance(vUv, uMouse) * 3.0) * uHover;
+        col += vec3(0.32, 0.90, 0.68) * spot * 0.18;
+        col += vec3(0.92, 0.99, 0.86) * max(0.0, vWave) * 0.18;
 
-        gl_FragColor = vec4(col, 1.0);
+        // Gentle bottom gradient for crisp badge legibility
+        float vig = smoothstep(0.52, 0.0, vUv.y);
+        col = mix(col, vec3(0.03, 0.12, 0.09), vig * mix(0.24, 0.48, uDark));
+
+        gl_FragColor = vec4(col, alpha);
       }
     `;
 
@@ -605,27 +644,32 @@ export function mountDepartmentShaders3D(gridContainer) {
     refreshCards = () => {
       clearItems();
       if (!gridContainer.isConnected) return;
-      const boxes = gridContainer.querySelectorAll('.cat-media');
-      boxes.forEach(box => {
+      const boxes = gridContainer.querySelectorAll('.cat-media, .area-media');
+      boxes.forEach((box, idx) => {
         const img = box.querySelector('img');
         if (!img) return;
         const src = img.getAttribute('src');
         if (!src) return;
 
         const cardScene = new THREE.Scene();
-        const cardCam = new THREE.PerspectiveCamera(32, 16 / 9, 0.1, 10);
-        cardCam.position.z = 3.55;
+        const cardCam = new THREE.PerspectiveCamera(CAM_FOV, 16 / 9, 0.1, 20);
+        cardCam.position.z = CAM_Z;
+        const cornerRadius = box.classList.contains('area-media') ? 15 : 17;
 
         const mat = new THREE.ShaderMaterial({
           vertexShader,
           fragmentShader,
+          transparent: true,
           uniforms: {
             uTex: { value: null },
             uTime: { value: 0 },
             uHover: { value: 0 },
             uDark: { value: isDark() ? 1 : 0 },
+            uPhase: { value: idx * 1.17 },
+            uRadius: { value: cornerRadius },
             uMouse: { value: new THREE.Vector2(0.5, 0.5) },
             uTexAspect: { value: new THREE.Vector2(16 / 9, 16 / 9) },
+            uBoxSize: { value: new THREE.Vector2(320, 142) },
           },
         });
         const mesh = new THREE.Mesh(sharedGeo, mat);
@@ -636,6 +680,7 @@ export function mountDepartmentShaders3D(gridContainer) {
           img,
           scene: cardScene,
           cam: cardCam,
+          mesh,
           mat,
           ready: false,
           hoverTarget: 0,
@@ -648,7 +693,7 @@ export function mountDepartmentShaders3D(gridContainer) {
           unbind() {},
         };
 
-        const cardRoot = box.closest('.category-card') || box;
+        const cardRoot = box.closest('.category-card, .area-card') || box;
         const onMove = e => {
           const r = box.getBoundingClientRect();
           if (!r.width || !r.height) return;
@@ -722,22 +767,26 @@ export function mountDepartmentShaders3D(gridContainer) {
         it.mx += (it.tx - it.mx) * 0.14;
         it.my += (it.ty - it.my) * 0.14;
 
-        const left = Math.round(r.left + 1);
-        const topClamped = Math.max(r.top + 1, window.innerWidth <= 640 ? 58 : 70);
-        const visibleH = Math.round((r.bottom - 1) - topClamped);
+        const left = Math.round(r.left);
+        const topClamped = Math.max(r.top, window.innerWidth <= 640 ? 58 : 70);
+        const visibleH = Math.round(r.bottom - topClamped);
         if (visibleH < 8) continue;
-        const bottom = Math.round(vh - (r.bottom - 1));
-        const width = Math.round(r.width - 2);
-        const height = Math.round(r.height - 2);
+        const bottom = Math.round(vh - r.bottom);
+        const width = Math.round(r.width);
+        const height = Math.round(r.height);
         const boxAspect = width / Math.max(1, height);
 
+        // Scale unit plane to 100% full edge-to-edge frustum size (+3.5% tilt bleed)
         it.cam.aspect = boxAspect;
         it.cam.updateProjectionMatrix();
+        it.mesh.scale.set(VIS_H * boxAspect * 1.035, VIS_H * 1.035, 1);
+
         it.mat.uniforms.uTime.value = t;
         it.mat.uniforms.uHover.value = it.hover;
         it.mat.uniforms.uDark.value = darkVal;
         it.mat.uniforms.uMouse.value.set(it.mx, it.my);
         it.mat.uniforms.uTexAspect.value.set(it.texAspect, boxAspect);
+        it.mat.uniforms.uBoxSize.value.set(width, height);
 
         renderer.setViewport(left, bottom, width, height);
         renderer.setScissor(left, bottom, width, visibleH);
