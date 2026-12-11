@@ -441,6 +441,11 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && isOpen) setOpen(false);
   });
+  document.addEventListener('pointerdown', event => {
+    if (!isOpen) return;
+    if (drawer.contains(event.target) || fab.contains(event.target)) return;
+    setOpen(false);
+  });
 
   // Free browser Web Speech API voice input
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
