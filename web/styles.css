@@ -1458,7 +1458,7 @@ dialog::backdrop{background:rgba(10,22,17,0.45);backdrop-filter:blur(5px)}
   .steps-grid{grid-template-columns:minmax(0,1fr)}
   .radar-3d-showcase{grid-template-columns:minmax(0,1fr);padding:18px;gap:14px}
   .radar-3d-stage{height:200px}
-  .seller-3d-prism{display:none}
+  .seller-3d-prism{width:112px;height:112px;margin-inline:auto}
 }
 
 @media(max-width:860px){
@@ -1585,6 +1585,7 @@ dialog::backdrop{background:rgba(10,22,17,0.45);backdrop-filter:blur(5px)}
   /* Seller Hub Mobile Polish */
   .seller-studio{padding:16px 0 28px;gap:14px}
   .seller-lobby-hero,.seller-hero{padding:18px;border-radius:18px;gap:14px}
+  .seller-3d-prism{width:96px;height:96px}
   .seller-lobby-hero h1,.seller-hero h1{font-size:24px;margin-top:8px}
   .lobby-actions,.seller-hero-actions{width:100%}
   .lobby-actions .primary,.lobby-actions .secondary,

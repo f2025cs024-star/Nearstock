@@ -490,7 +490,8 @@ export function mountSellerPrism3D(container) {
       return;
     }
 
-    const size = 150;
+    const rect = container.getBoundingClientRect();
+    const size = Math.max(88, Math.round(rect.width || 150));
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(size, size);
     renderer.setClearColor(0x000000, 0);
