@@ -8,7 +8,7 @@ import {
   animateHomeScroll, animateBuyerEnter, animateSellerScroll, animateSellerItems,
 } from './motion.js';
 import { initAiAssistant } from './chat.js';
-import { initAmbient3D, mountNetworkRadar3D, mountSellerPrism3D } from './three-scenes.js';
+import { initAmbient3D, mountNetworkRadar3D, mountSellerPrism3D, mountDepartmentShaders3D } from './three-scenes.js';
 
 const app = document.querySelector('#app');
 const headerNav = document.querySelector('#header-nav');
@@ -20,6 +20,7 @@ const toast = document.querySelector('#toast');
 let data, activeMap, toastTimer, placeholderTimer, orderCountdownTimer;
 let ambient3D = null;
 let activePage3D = null;
+let deptShaders3D = null;
 let navigation = 0;
 let cleanupFullscreen = null;
 let routeRenderRevision = 0;
@@ -599,6 +600,7 @@ function renderHome(version) {
     if (catGrid) {
       catGrid.innerHTML = renderCategoryCards(activeHomeDept);
       bindHomePicks(catGrid);
+      deptShaders3D?.refresh?.();
       if (window.gsap && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
         window.gsap.from(catGrid.querySelectorAll('.category-card'), {
           y: 14, opacity: 0, duration: 0.34, stagger: 0.04, ease: 'power2.out', clearProps: 'transform,opacity',
@@ -634,6 +636,8 @@ function renderHome(version) {
   bindFullscreen(document.querySelector('#hero-map-shell'), document.querySelector('#hero-fullscreen'), activeMap);
   activePage3D?.dispose?.();
   activePage3D = mountNetworkRadar3D(document.querySelector('#home-radar-3d'));
+  deptShaders3D?.dispose?.();
+  deptShaders3D = mountDepartmentShaders3D(document.querySelector('#home-categories-grid'));
   animateHomeScroll(app);
 }
 
@@ -2576,6 +2580,8 @@ function renderRoute(focus = false) {
   activeMap = null;
   activePage3D?.dispose?.();
   activePage3D = null;
+  deptShaders3D?.dispose?.();
+  deptShaders3D = null;
   if (dialog.open) dialog.close();
   toast.hidden = true;
 

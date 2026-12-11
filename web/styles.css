@@ -483,8 +483,14 @@ svg:not(.leaflet-zoom-animated){width:18px;height:18px;display:block;flex:none}
 }
 .cat-media img{
   display:block;width:100%;height:100%;object-fit:cover;object-position:center;
-  transition:transform .55s var(--ease-out),filter .3s ease;
+  transition:transform .55s var(--ease-out),filter .3s ease,opacity .25s ease;
 }
+.cat-media.has-3d-shader img{opacity:0.01}
+.dept-3d-overlay{
+  position:fixed;inset:0;width:100vw;height:100vh;z-index:4;
+  pointer-events:none;display:block;
+}
+.cat-media-badge{z-index:6}
 .category-card:hover .cat-media img{transform:scale(1.06)}
 [data-theme="dark"] .cat-media img{filter:brightness(0.88) contrast(1.05)}
 .cat-media::after{

@@ -473,6 +473,298 @@ export function mountNetworkRadar3D(container) {
   };
 }
 
+// ---------- 4. Shared Three.js GLSL Liquid-Depth & Holographic Sheen for All 14 Department Cards ----------
+// Uses ONE single WebGLRenderer with scissor-rect rendering per visible card (zero WebGL context limit risk on mobile!).
+
+export function mountDepartmentShaders3D(gridContainer) {
+  if (!gridContainer || prefersReducedMotion()) return { refresh() {}, dispose() {} };
+
+  let disposed = false;
+  let cleanup = null;
+  let refreshCards = () => {};
+
+  loadThree().then(THREE => {
+    if (!THREE || disposed || !gridContainer.isConnected) return;
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+    } catch {
+      return;
+    }
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x000000, 0);
+    renderer.setScissorTest(true);
+
+    const canvas = renderer.domElement;
+    canvas.className = 'dept-3d-overlay';
+    canvas.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(canvas);
+
+    const loader = new THREE.TextureLoader();
+    const textureCache = new Map();
+    const sharedGeo = new THREE.PlaneGeometry(2, 2, 18, 12);
+
+    const vertexShader = `
+      uniform float uTime;
+      uniform float uHover;
+      uniform vec2 uMouse;
+      varying vec2 vUv;
+      varying float vWave;
+      void main() {
+        vUv = uv;
+        vec3 pos = position;
+        float dist = distance(uv, uMouse);
+        float ripple = sin(dist * 14.0 - uTime * 4.2) * exp(-dist * 3.4) * uHover;
+        float ambient = sin(uv.x * 3.2 + uTime * 0.9) * cos(uv.y * 2.6 - uTime * 0.7) * 0.014;
+        pos.z += ripple * 0.11 + ambient;
+        // Subtle 3D perspective tilt toward cursor
+        float tx = (uMouse.x - 0.5) * uHover * 0.12;
+        float ty = (uMouse.y - 0.5) * uHover * 0.10;
+        pos.z += (uv.x - 0.5) * tx + (uv.y - 0.5) * ty;
+        vWave = ripple;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+      }
+    `;
+
+    const fragmentShader = `
+      uniform sampler2D uTex;
+      uniform float uHover;
+      uniform float uDark;
+      uniform vec2 uMouse;
+      uniform vec2 uTexAspect;
+      varying vec2 vUv;
+      varying float vWave;
+      void main() {
+        // Object-fit cover UV mapping
+        vec2 uv = vUv;
+        vec2 ratio = vec2(
+          min(uTexAspect.x / uTexAspect.y, 1.0),
+          min(uTexAspect.y / uTexAspect.x, 1.0)
+        );
+        uv = (uv - 0.5) * ratio + 0.5;
+        // Subtle zoom & liquid refraction on hover
+        uv = (uv - 0.5) * (1.0 - uHover * 0.055) + 0.5;
+        vec2 refr = vec2(vWave * 0.018, vWave * 0.014);
+
+        // Micro RGB chromatic dispersion along liquid ripple
+        float r = texture2D(uTex, uv + refr * 1.15).r;
+        float g = texture2D(uTex, uv + refr).g;
+        float b = texture2D(uTex, uv + refr * 0.85).b;
+        vec3 col = vec3(r, g, b);
+
+        // Dark-mode gentle toning
+        col *= mix(1.0, 0.88, uDark);
+
+        // Emerald/mint frosted specular sheen following cursor
+        float spot = exp(-distance(vUv, uMouse) * 3.1) * uHover;
+        col += vec3(0.28, 0.88, 0.66) * spot * 0.22;
+        col += vec3(0.85, 0.98, 0.78) * max(0.0, vWave) * 0.24;
+
+        // Subtle bottom vignette for crisp badge legibility
+        float vig = smoothstep(0.55, 0.0, vUv.y);
+        col = mix(col, vec3(0.04, 0.14, 0.10), vig * mix(0.22, 0.48, uDark));
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `;
+
+    const items = [];
+
+    function clearItems() {
+      for (const it of items) {
+        it.unbind();
+        it.mat.dispose();
+      }
+      items.length = 0;
+    }
+
+    function getTexture(src, onReady) {
+      if (textureCache.has(src)) {
+        const entry = textureCache.get(src);
+        if (entry.ready) onReady(entry);
+        else entry.waiters.push(onReady);
+        return;
+      }
+      const entry = { tex: null, aspect: 16 / 9, ready: false, waiters: [onReady] };
+      textureCache.set(src, entry);
+      loader.load(src, tex => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        entry.tex = tex;
+        entry.aspect = (tex.image?.width || 640) / (tex.image?.height || 360);
+        entry.ready = true;
+        for (const fn of entry.waiters) fn(entry);
+        entry.waiters.length = 0;
+      });
+    }
+
+    refreshCards = () => {
+      clearItems();
+      if (!gridContainer.isConnected) return;
+      const boxes = gridContainer.querySelectorAll('.cat-media');
+      boxes.forEach(box => {
+        const img = box.querySelector('img');
+        if (!img) return;
+        const src = img.getAttribute('src');
+        if (!src) return;
+
+        const cardScene = new THREE.Scene();
+        const cardCam = new THREE.PerspectiveCamera(32, 16 / 9, 0.1, 10);
+        cardCam.position.z = 3.55;
+
+        const mat = new THREE.ShaderMaterial({
+          vertexShader,
+          fragmentShader,
+          uniforms: {
+            uTex: { value: null },
+            uTime: { value: 0 },
+            uHover: { value: 0 },
+            uDark: { value: isDark() ? 1 : 0 },
+            uMouse: { value: new THREE.Vector2(0.5, 0.5) },
+            uTexAspect: { value: new THREE.Vector2(16 / 9, 16 / 9) },
+          },
+        });
+        const mesh = new THREE.Mesh(sharedGeo, mat);
+        cardScene.add(mesh);
+
+        const state = {
+          el: box,
+          img,
+          scene: cardScene,
+          cam: cardCam,
+          mat,
+          ready: false,
+          hoverTarget: 0,
+          hover: 0,
+          mx: 0.5,
+          my: 0.5,
+          tx: 0.5,
+          ty: 0.5,
+          texAspect: 16 / 9,
+          unbind() {},
+        };
+
+        const cardRoot = box.closest('.category-card') || box;
+        const onMove = e => {
+          const r = box.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          state.tx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+          state.ty = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+          state.hoverTarget = 1;
+        };
+        const onLeave = () => {
+          state.hoverTarget = 0;
+          state.tx = 0.5;
+          state.ty = 0.5;
+        };
+        cardRoot.addEventListener('pointermove', onMove, { passive: true });
+        cardRoot.addEventListener('pointerenter', onMove, { passive: true });
+        cardRoot.addEventListener('pointerleave', onLeave, { passive: true });
+        state.unbind = () => {
+          cardRoot.removeEventListener('pointermove', onMove);
+          cardRoot.removeEventListener('pointerenter', onMove);
+          cardRoot.removeEventListener('pointerleave', onLeave);
+        };
+
+        getTexture(src, entry => {
+          if (disposed) return;
+          state.mat.uniforms.uTex.value = entry.tex;
+          state.texAspect = entry.aspect;
+          state.ready = true;
+          box.classList.add('has-3d-shader');
+        });
+
+        items.push(state);
+      });
+    };
+
+    refreshCards();
+
+    const onResize = () => {
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+
+    let rafId = 0;
+    function animate(now) {
+      if (disposed) return;
+      rafId = requestAnimationFrame(animate);
+      if (document.hidden || document.body.classList.contains('map-fullscreen-open')
+          || document.querySelector('#dialog')?.open
+          || document.querySelector('#role-gate')) {
+        canvas.style.visibility = 'hidden';
+        return;
+      }
+
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const t = now * 0.001;
+      const darkVal = isDark() ? 1 : 0;
+
+      renderer.setScissorTest(false);
+      renderer.clear();
+      renderer.setScissorTest(true);
+
+      let drewAny = false;
+      for (const it of items) {
+        if (!it.ready || !it.el.isConnected) continue;
+        const r = it.el.getBoundingClientRect();
+        if (r.width < 10 || r.height < 10 || r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) {
+          continue;
+        }
+        drewAny = true;
+
+        it.hover += (it.hoverTarget - it.hover) * 0.1;
+        it.mx += (it.tx - it.mx) * 0.14;
+        it.my += (it.ty - it.my) * 0.14;
+
+        const left = Math.round(r.left + 1);
+        const topClamped = Math.max(r.top + 1, window.innerWidth <= 640 ? 58 : 70);
+        const visibleH = Math.round((r.bottom - 1) - topClamped);
+        if (visibleH < 8) continue;
+        const bottom = Math.round(vh - (r.bottom - 1));
+        const width = Math.round(r.width - 2);
+        const height = Math.round(r.height - 2);
+        const boxAspect = width / Math.max(1, height);
+
+        it.cam.aspect = boxAspect;
+        it.cam.updateProjectionMatrix();
+        it.mat.uniforms.uTime.value = t;
+        it.mat.uniforms.uHover.value = it.hover;
+        it.mat.uniforms.uDark.value = darkVal;
+        it.mat.uniforms.uMouse.value.set(it.mx, it.my);
+        it.mat.uniforms.uTexAspect.value.set(it.texAspect, boxAspect);
+
+        renderer.setViewport(left, bottom, width, height);
+        renderer.setScissor(left, bottom, width, visibleH);
+        renderer.render(it.scene, it.cam);
+      }
+      canvas.style.visibility = drewAny ? 'visible' : 'hidden';
+    }
+    rafId = requestAnimationFrame(animate);
+
+    cleanup = () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onResize);
+      clearItems();
+      sharedGeo.dispose();
+      for (const entry of textureCache.values()) entry.tex?.dispose();
+      textureCache.clear();
+      renderer.dispose();
+      canvas.remove();
+    };
+  });
+
+  return {
+    refresh() { refreshCards(); },
+    dispose() { disposed = true; cleanup?.(); },
+  };
+}
+
 // ---------- 3. Seller Hub 3D Translucent Glass Prism Accent ----------
 
 export function mountSellerPrism3D(container) {
@@ -570,3 +862,4 @@ export function mountSellerPrism3D(container) {
     dispose() { disposed = true; cleanup?.(); },
   };
 }
+
