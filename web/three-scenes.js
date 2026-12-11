@@ -279,8 +279,9 @@ export function mountNetworkRadar3D(container) {
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 60);
-    camera.position.set(0, 4.4, 8.2);
+    const isNarrow = width < 440;
+    const camera = new THREE.PerspectiveCamera(isNarrow ? 46 : 40, width / height, 0.1, 60);
+    camera.position.set(0, isNarrow ? 5.1 : 4.4, isNarrow ? 10.2 : 8.2);
     camera.lookAt(0, 0.1, 0);
 
     scene.add(new THREE.AmbientLight(0xdff7e8, 1.0));
@@ -414,7 +415,11 @@ export function mountNetworkRadar3D(container) {
       if (!container.isConnected) return;
       const r = container.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
+        const narrow = r.width < 440;
+        camera.fov = narrow ? 46 : 40;
         camera.aspect = r.width / r.height;
+        camera.position.y = narrow ? 5.1 : 4.4;
+        camera.position.z = narrow ? 10.2 : 8.2;
         camera.updateProjectionMatrix();
         renderer.setSize(r.width, r.height);
       }
@@ -931,7 +936,7 @@ export function mountWelcomeShowcase3D(container) {
     if (!THREE || disposed || !container.isConnected) return;
     let renderer;
     try {
-      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'default' });
     } catch {
       return;
     }
@@ -949,12 +954,23 @@ export function mountWelcomeShowcase3D(container) {
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x051410, 0.036);
+    scene.fog = new THREE.FogExp2(0x051410, 0.032);
 
-    const camera = new THREE.PerspectiveCamera(37, window.innerWidth / window.innerHeight, 0.1, 100);
-    const baseCamY = isMobile ? 7.2 : 5.9;
-    const baseCamZ = isMobile ? 12.2 : 10.1;
-    camera.position.set(0, baseCamY, baseCamZ);
+    const getFraming = () => {
+      const w = Math.max(320, window.innerWidth);
+      const h = Math.max(480, window.innerHeight);
+      const aspect = w / h;
+      if (aspect < 0.85) {
+        // Portrait phone/tablet: pull camera back so full city width fits & aim lower to lift city into top stage
+        const camZ = Math.min(18.0, Math.max(13.2, 8.0 / Math.max(0.42, aspect)));
+        return { fov: 48, camY: camZ * 0.54, camZ, lookY: -2.15, cityY: 0.25 };
+      }
+      return { fov: 37, camY: 5.9, camZ: 10.1, lookY: -0.55, cityY: -0.55 };
+    };
+
+    let framing = getFraming();
+    const camera = new THREE.PerspectiveCamera(framing.fov, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, framing.camY, framing.camZ);
 
     // Sculpted cinematic 4-point lighting
     scene.add(new THREE.AmbientLight(0xd1fae5, 0.72));
@@ -975,7 +991,7 @@ export function mountWelcomeShowcase3D(container) {
     scene.add(centerGlow);
 
     const city = new THREE.Group();
-    city.position.y = isMobile ? -0.35 : -0.65;
+    city.position.y = framing.cityY;
     city.rotation.y = Math.PI * 0.24;
     scene.add(city);
 
@@ -1326,12 +1342,14 @@ export function mountWelcomeShowcase3D(container) {
     let userOrbitVel = 0;
 
     const onMove = e => {
-      px = (e.clientX / window.innerWidth) * 2 - 1;
-      py = (e.clientY / window.innerHeight) * 2 - 1;
+      if (e.pointerType !== 'touch') {
+        px = (e.clientX / window.innerWidth) * 2 - 1;
+        py = (e.clientY / window.innerHeight) * 2 - 1;
+      }
       if (dragging) {
         const dx = e.clientX - lastDragX;
         lastDragX = e.clientX;
-        userOrbitVel = dx * 0.0045;
+        userOrbitVel = dx * 0.0055;
         city.rotation.y += userOrbitVel;
       }
     };
@@ -1342,6 +1360,9 @@ export function mountWelcomeShowcase3D(container) {
     };
     const onUp = () => { dragging = false; };
     const onResize = () => {
+      framing = getFraming();
+      city.position.y = framing.cityY;
+      camera.fov = framing.fov;
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -1349,12 +1370,13 @@ export function mountWelcomeShowcase3D(container) {
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerdown', onDown, { passive: true });
     window.addEventListener('pointerup', onUp, { passive: true });
+    window.addEventListener('pointercancel', onUp, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
 
     const moodCfg = {
-      idle:   { shopEm: new THREE.Color(0x34d399), edge: new THREE.Color(0x6ee7b7), route: new THREE.Color(0x34d399), towerBoost: 1.0, camY: baseCamY, camZ: baseCamZ },
-      buyer:  { shopEm: new THREE.Color(0x2dd4bf), edge: new THREE.Color(0x5eead4), route: new THREE.Color(0x38bdf8), towerBoost: 1.05, camY: baseCamY - 0.55, camZ: baseCamZ - 0.9 },
-      seller: { shopEm: new THREE.Color(0xf59e0b), edge: new THREE.Color(0xfcd34d), route: new THREE.Color(0xfbbf24), towerBoost: 1.24, camY: baseCamY - 0.35, camZ: baseCamZ - 0.65 },
+      idle:   { shopEm: new THREE.Color(0x34d399), edge: new THREE.Color(0x6ee7b7), route: new THREE.Color(0x34d399), towerBoost: 1.0, dy: 0, dz: 0 },
+      buyer:  { shopEm: new THREE.Color(0x2dd4bf), edge: new THREE.Color(0x5eead4), route: new THREE.Color(0x38bdf8), towerBoost: 1.05, dy: -0.55, dz: -0.9 },
+      seller: { shopEm: new THREE.Color(0xf59e0b), edge: new THREE.Color(0xfcd34d), route: new THREE.Color(0xfbbf24), towerBoost: 1.24, dy: -0.35, dz: -0.65 },
     };
 
     let rafId = 0;
@@ -1385,12 +1407,14 @@ export function mountWelcomeShowcase3D(container) {
         warpProg = Math.min(1, warpProg + 0.08);
       }
 
-      const targetCamZ = warping ? target.camZ - warpProg * 6.5 : target.camZ + (1 - easeOut) * 2.8;
-      const targetCamY = warping ? target.camY - warpProg * 3.2 : target.camY + (1 - easeOut) * 1.4;
+      const goalZ = framing.camZ + target.dz;
+      const goalY = framing.camY + target.dy;
+      const targetCamZ = warping ? goalZ - warpProg * 6.5 : goalZ + (1 - easeOut) * 2.8;
+      const targetCamY = warping ? goalY - warpProg * 3.2 : goalY + (1 - easeOut) * 1.4;
       camera.position.z += (targetCamZ - camera.position.z) * (warping ? 0.16 : 0.07);
       camera.position.y += (targetCamY - py * 0.6 - camera.position.y) * 0.06;
       camera.position.x += (px * 1.4 - camera.position.x) * 0.05;
-      camera.lookAt(0, 0.45, 0);
+      camera.lookAt(0, framing.lookY, 0);
 
       // Dignified turntable + smooth inertial coasting after drag
       if (!dragging) {
@@ -1464,6 +1488,7 @@ export function mountWelcomeShowcase3D(container) {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       window.removeEventListener('resize', onResize);
       for (const d of disposables) d.dispose();
       renderer.dispose();
