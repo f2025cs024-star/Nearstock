@@ -314,10 +314,11 @@ svg:not(.leaflet-zoom-animated){width:18px;height:18px;display:block;flex:none}
   margin:auto;
 }
 .role-gate-hero-spacer{
-  width:100%;min-height:190px;
+  width:100%;min-height:195px;
   display:flex;align-items:flex-start;justify-content:center;
-  padding-top:4px;
+  padding-top:4px;cursor:grab;
 }
+.role-gate-hero-spacer:active{cursor:grabbing}
 .role-gate-live-pill{
   display:inline-flex;align-items:center;gap:8px;
   padding:7px 14px;border-radius:999px;

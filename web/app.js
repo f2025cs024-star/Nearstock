@@ -2745,9 +2745,19 @@ function maybeShowRoleGate() {
   const onKey = event => {
     if (event.key === 'Escape') closeGate('home');
   };
+  let dragStartX = 0;
+  let draggedSky = false;
+  gate.addEventListener('pointerdown', event => {
+    dragStartX = event.clientX;
+    draggedSky = false;
+  }, { passive: true });
+  gate.addEventListener('pointermove', event => {
+    if (Math.abs(event.clientX - dragStartX) > 6) draggedSky = true;
+  }, { passive: true });
   gate.addEventListener('click', event => {
     if (event.target === gate || event.target.classList.contains('role-gate-shell')
         || event.target.classList.contains('role-gate-hero-spacer')) {
+      if (draggedSky) return;
       closeGate('home');
       return;
     }

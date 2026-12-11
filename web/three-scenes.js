@@ -913,8 +913,9 @@ export function mountSellerPrism3D(container) {
 }
 
 // ---------- 5. Flagship Welcome Entry 3D Isometric Illuminated Lahore City & Live Stock Routes ----------
-// Architectural 3D neighborhood city blocks, glowing shop towers, live street route pulses,
-// central GPS beacon, Buyer/Seller hover reactivity, and smooth fly-in warp on enter.
+// Architectural 3D neighborhood skyline with procedural lit-window facades, glowing shop towers,
+// storefront awnings, boulevard traffic lights, parabolic stock arcs, central GPS crystal,
+// interactive drag-to-orbit, Buyer/Seller mood shifts, and cinematic fly-in warp on enter.
 
 export function mountWelcomeShowcase3D(container) {
   if (!container || prefersReducedMotion()) {
@@ -941,116 +942,209 @@ export function mountWelcomeShowcase3D(container) {
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setClearColor(0x000000, 0);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.18;
+    renderer.toneMappingExposure = 1.24;
     renderer.domElement.className = 'welcome-3d-canvas';
     renderer.domElement.setAttribute('aria-hidden', 'true');
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x061410, 0.042);
+    scene.fog = new THREE.FogExp2(0x051410, 0.036);
 
-    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
-    const baseCamY = isMobile ? 7.6 : 6.4;
-    const baseCamZ = isMobile ? 12.8 : 10.6;
+    const camera = new THREE.PerspectiveCamera(37, window.innerWidth / window.innerHeight, 0.1, 100);
+    const baseCamY = isMobile ? 7.2 : 5.9;
+    const baseCamZ = isMobile ? 12.2 : 10.1;
     camera.position.set(0, baseCamY, baseCamZ);
 
-    // Cinematic architectural lighting
-    scene.add(new THREE.AmbientLight(0xd1fae5, 0.65));
-    const keyLight = new THREE.DirectionalLight(0x34d399, 2.6);
-    keyLight.position.set(8, 14, 9);
+    // Sculpted cinematic 4-point lighting
+    scene.add(new THREE.AmbientLight(0xd1fae5, 0.72));
+    const keyLight = new THREE.DirectionalLight(0x34d399, 2.8);
+    keyLight.position.set(9, 15, 10);
     scene.add(keyLight);
 
-    const fillLight = new THREE.PointLight(0x2dd4bf, 3.0, 28);
-    fillLight.position.set(-7, 5, 6);
+    const fillLight = new THREE.PointLight(0x2dd4bf, 3.4, 30);
+    fillLight.position.set(-8, 6, 7);
     scene.add(fillLight);
 
-    const accentLight = new THREE.PointLight(0xfbbf24, 2.2, 26);
-    accentLight.position.set(7, 4, -5);
-    scene.add(accentLight);
+    const warmLight = new THREE.PointLight(0xfbbf24, 2.6, 28);
+    warmLight.position.set(8, 4.5, -6);
+    scene.add(warmLight);
+
+    const centerGlow = new THREE.PointLight(0x38bdf8, 2.4, 12);
+    centerGlow.position.set(0, 1.8, 0);
+    scene.add(centerGlow);
 
     const city = new THREE.Group();
-    city.position.y = isMobile ? -0.4 : -0.7;
-    city.rotation.y = Math.PI * 0.22;
+    city.position.y = isMobile ? -0.35 : -0.65;
+    city.rotation.y = Math.PI * 0.24;
     scene.add(city);
 
-    // 1) Illuminated Architectural Street Grid Base
-    const groundGeo = new THREE.PlaneGeometry(24, 24);
+    const disposables = [];
+
+    // Procedural high-DPI lit architectural window facade texture (instant, zero network!)
+    function makeFacadeTexture(isShop) {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = isShop ? '#0b382c' : '#081f19';
+      g.fillRect(0, 0, 128, 256);
+
+      // Subtle architectural concrete floor lines
+      g.fillStyle = isShop ? 'rgba(110,231,183,0.16)' : 'rgba(52,211,153,0.09)';
+      for (let y = 0; y < 256; y += 22) g.fillRect(0, y, 128, 2);
+
+      // Lit upper glass windows
+      const cols = 4;
+      const rows = 9;
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          const seed = (r * 17 + col * 31 + (isShop ? 7 : 3)) % 11;
+          const lit = isShop ? seed > 2 : seed > 5;
+          if (!lit) continue;
+          const warm = seed === 9 || (isShop && seed === 6);
+          g.fillStyle = warm
+            ? (isShop ? 'rgba(253,224,71,0.78)' : 'rgba(253,230,138,0.42)')
+            : (isShop ? 'rgba(110,231,183,0.72)' : 'rgba(52,211,153,0.30)');
+          g.fillRect(10 + col * 28, 12 + r * 22, 18, 11);
+        }
+      }
+
+      // Ground-floor glowing storefront vitrine for partner shops
+      if (isShop) {
+        const grad = g.createLinearGradient(0, 214, 0, 254);
+        grad.addColorStop(0, 'rgba(110,231,183,0.92)');
+        grad.addColorStop(1, 'rgba(254,240,138,0.85)');
+        g.fillStyle = grad;
+        g.fillRect(8, 218, 112, 32);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      disposables.push(tex);
+      return tex;
+    }
+
+    const regularTex = makeFacadeTexture(false);
+    const shopTex = makeFacadeTexture(true);
+
+    // 1) Illuminated Architectural Street Grid Base + Soft Central Plaza Glow
+    const groundGeo = new THREE.PlaneGeometry(26, 26);
     const groundMat = new THREE.MeshStandardMaterial({
-      color: 0x061c16,
-      roughness: 0.85,
-      metalness: 0.15,
+      color: 0x051914,
+      roughness: 0.78,
+      metalness: 0.22,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.92,
     });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.02;
     city.add(ground);
+    disposables.push(groundGeo, groundMat);
 
-    const gridHelper = new THREE.GridHelper(22, 22, 0x10b981, 0x0b3b2e);
+    const gridHelper = new THREE.GridHelper(24, 24, 0x10b981, 0x0a382c);
     gridHelper.material.transparent = true;
-    gridHelper.material.opacity = 0.45;
+    gridHelper.material.opacity = 0.48;
     city.add(gridHelper);
 
-    // 2) Architectural 3D Neighborhood Buildings & Highlighted Stocked Shops
-    const disposables = [groundGeo, groundMat];
+    // Main illuminated boulevards (cross avenues)
+    const roadMat = new THREE.MeshBasicMaterial({
+      color: 0x0d4f3f,
+      transparent: true,
+      opacity: 0.36,
+    });
+    const roadHGeo = new THREE.PlaneGeometry(24, 0.56);
+    const roadH = new THREE.Mesh(roadHGeo, roadMat);
+    roadH.rotation.x = -Math.PI / 2;
+    roadH.position.y = 0.005;
+    city.add(roadH);
+
+    const roadV = new THREE.Mesh(roadHGeo, roadMat);
+    roadV.rotation.x = -Math.PI / 2;
+    roadV.rotation.z = Math.PI / 2;
+    roadV.position.y = 0.005;
+    city.add(roadV);
+    disposables.push(roadHGeo, roadMat);
+
+    // 2) Architectural 3D Neighborhood Buildings & Highlighted Stocked Shop Towers
     const baseBldgGeo = new THREE.BoxGeometry(1, 1, 1);
     const edgeBoxGeo = new THREE.EdgesGeometry(baseBldgGeo);
-    disposables.push(baseBldgGeo, edgeBoxGeo);
+    const roofCapGeo = new THREE.BoxGeometry(0.94, 0.06, 0.94);
+    const baseGlowGeo = new THREE.PlaneGeometry(1.38, 1.38);
+    disposables.push(baseBldgGeo, edgeBoxGeo, roofCapGeo, baseGlowGeo);
 
-    const regularMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0b2a22,
-      emissive: 0x041712,
-      emissiveIntensity: 0.6,
-      roughness: 0.35,
-      metalness: 0.25,
-      clearcoat: 0.6,
-      transparent: true,
-      opacity: 0.9,
+    const regularRoofMat = new THREE.MeshStandardMaterial({ color: 0x0a2921, roughness: 0.4, metalness: 0.3 });
+    const regularSideMat = new THREE.MeshStandardMaterial({
+      map: regularTex,
+      emissiveMap: regularTex,
+      emissive: new THREE.Color(0x34d399),
+      emissiveIntensity: 0.35,
+      roughness: 0.38,
+      metalness: 0.28,
     });
-    const shopMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0f6b56,
-      emissive: 0x10b981,
+    const regularMaterials = [regularSideMat, regularSideMat, regularRoofMat, regularRoofMat, regularSideMat, regularSideMat];
+
+    const shopRoofMat = new THREE.MeshPhysicalMaterial({
+      color: 0x10b981,
+      emissive: 0x0f6b56,
+      emissiveIntensity: 0.7,
+      roughness: 0.16,
+      metalness: 0.35,
+      clearcoat: 1,
+    });
+    const shopSideMat = new THREE.MeshPhysicalMaterial({
+      map: shopTex,
+      emissiveMap: shopTex,
+      emissive: new THREE.Color(0x34d399),
       emissiveIntensity: 0.65,
-      roughness: 0.18,
+      roughness: 0.2,
       metalness: 0.3,
-      clearcoat: 1.0,
-      transparent: true,
-      opacity: 0.94,
+      clearcoat: 0.85,
     });
-    const regularEdgeMat = new THREE.LineBasicMaterial({ color: 0x134e3e, transparent: true, opacity: 0.42 });
-    const shopEdgeMat = new THREE.LineBasicMaterial({ color: 0x6ee7b7, transparent: true, opacity: 0.82 });
-    disposables.push(regularMat, shopMat, regularEdgeMat, shopEdgeMat);
+    const shopMaterials = [shopSideMat, shopSideMat, shopRoofMat, shopRoofMat, shopSideMat, shopSideMat];
 
+    const regularEdgeMat = new THREE.LineBasicMaterial({ color: 0x155e4b, transparent: true, opacity: 0.42 });
+    const shopEdgeMat = new THREE.LineBasicMaterial({ color: 0x6ee7b7, transparent: true, opacity: 0.9 });
+    const shopBaseGlowMat = new THREE.MeshBasicMaterial({
+      color: 0x10b981,
+      transparent: true,
+      opacity: 0.22,
+    });
     const beaconGeo = new THREE.OctahedronGeometry(0.16, 0);
-    const beaconMat = new THREE.MeshBasicMaterial({ color: 0x6ee7b7 });
-    disposables.push(beaconGeo, beaconMat);
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0xa7f3d0 });
+    const beaconRingGeo = new THREE.TorusGeometry(0.27, 0.018, 10, 36);
+    const beaconRingMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.78 });
+    disposables.push(
+      regularRoofMat, regularSideMat, shopRoofMat, shopSideMat,
+      regularEdgeMat, shopEdgeMat, shopBaseGlowMat,
+      beaconGeo, beaconMat, beaconRingGeo, beaconRingMat,
+    );
 
-    // Deterministic curated neighborhood skyline around central plaza (0,0)
     const shopTowers = [];
     const shopCoords = [
-      [-2.5, -2.5, 1.85], [2.5, -1.5, 2.25], [-3.5, 1.5, 1.65],
-      [3.5, 2.5, 2.05], [-1.5, 3.5, 1.55], [1.5, -3.5, 1.95],
-      [-4.5, -0.5, 1.45], [4.5, -2.5, 1.75],
+      [-2.5, -2.5, 2.05], [2.5, -1.5, 2.55], [-3.5, 1.5, 1.85],
+      [3.5, 2.5, 2.3], [-1.5, 3.5, 1.75], [1.5, -3.5, 2.15],
+      [-4.5, -0.5, 1.6], [4.5, -2.5, 1.95],
     ];
     const shopKeySet = new Set(shopCoords.map(([x, z]) => `${x},${z}`));
 
-    // Surrounding subtle city blocks
     const blockCoords = [
-      [-5.5, -4.5, 0.9], [-3.5, -4.5, 1.2], [-1.5, -5.5, 0.8], [0.5, -5.5, 1.1],
-      [3.5, -4.5, 1.3], [5.5, -4.5, 0.85], [-5.5, -2.5, 1.1], [-1.5, -2.5, 0.7],
-      [0.5, -2.5, 0.95], [5.5, -0.5, 1.2], [-5.5, 1.5, 0.95], [-1.5, 1.5, 0.75],
-      [1.5, 1.5, 0.85], [5.5, 1.5, 1.05], [-4.5, 3.5, 1.15], [-2.5, 4.5, 0.8],
-      [0.5, 4.5, 1.1], [2.5, 4.5, 0.9], [4.5, 4.5, 1.25], [-3.5, -1.5, 0.65],
-      [2.5, 0.5, 0.75], [-0.5, 2.5, 0.7],
+      [-5.5, -4.5, 1.05], [-3.5, -4.5, 1.38], [-1.5, -5.5, 0.92], [0.5, -5.5, 1.24],
+      [3.5, -4.5, 1.48], [5.5, -4.5, 0.95], [-5.5, -2.5, 1.22], [-1.5, -2.5, 0.78],
+      [0.5, -2.5, 1.08], [5.5, -0.5, 1.32], [-5.5, 1.5, 1.08], [-1.5, 1.5, 0.85],
+      [1.5, 1.5, 0.95], [5.5, 1.5, 1.18], [-4.5, 3.5, 1.28], [-2.5, 4.5, 0.9],
+      [0.5, 4.5, 1.22], [2.5, 4.5, 1.02], [4.5, 4.5, 1.38], [-3.5, -1.5, 0.74],
+      [2.5, 0.5, 0.85], [-0.5, 2.5, 0.78], [5.5, 3.5, 0.92], [-5.5, 4.5, 1.1],
     ];
 
     for (const [bx, bz, bh] of blockCoords) {
       if (shopKeySet.has(`${bx},${bz}`)) continue;
-      const w = 0.78 + ((Math.abs(bx * 7 + bz * 3) % 3) * 0.08);
-      const d = 0.78 + ((Math.abs(bx * 3 + bz * 5) % 3) * 0.08);
-      const m = new THREE.Mesh(baseBldgGeo, regularMat);
+      const w = 0.8 + ((Math.abs(bx * 7 + bz * 3) % 3) * 0.08);
+      const d = 0.8 + ((Math.abs(bx * 3 + bz * 5) % 3) * 0.08);
+      const m = new THREE.Mesh(baseBldgGeo, regularMaterials);
       m.scale.set(w, bh, d);
       m.position.set(bx, bh * 0.5, bz);
       city.add(m);
@@ -1061,13 +1155,18 @@ export function mountWelcomeShowcase3D(container) {
       city.add(e);
     }
 
-    // Highlighted NearStock Partner Shop Towers + Floating Stock Beacons
+    // Highlighted NearStock Partner Shop Towers with Lit Facades, Cornice Cap & Orbital Beacon Ring
     shopCoords.forEach(([sx, sz, sh], idx) => {
       const group = new THREE.Group();
       group.position.set(sx, 0, sz);
 
-      const w = 0.86, d = 0.86;
-      const mesh = new THREE.Mesh(baseBldgGeo, shopMat);
+      const pad = new THREE.Mesh(baseGlowGeo, shopBaseGlowMat);
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.y = 0.015;
+      group.add(pad);
+
+      const w = 0.88, d = 0.88;
+      const mesh = new THREE.Mesh(baseBldgGeo, shopMaterials);
       mesh.scale.set(w, sh, d);
       mesh.position.y = sh * 0.5;
       group.add(mesh);
@@ -1077,55 +1176,78 @@ export function mountWelcomeShowcase3D(container) {
       edges.position.y = sh * 0.5;
       group.add(edges);
 
+      const cap = new THREE.Mesh(roofCapGeo, shopRoofMat);
+      cap.position.y = sh + 0.03;
+      group.add(cap);
+
       const beacon = new THREE.Mesh(beaconGeo, beaconMat);
-      beacon.position.y = sh + 0.42;
+      beacon.position.y = sh + 0.48;
       group.add(beacon);
 
+      const bRing = new THREE.Mesh(beaconRingGeo, beaconRingMat);
+      bRing.rotation.x = Math.PI * 0.5;
+      bRing.position.y = sh + 0.48;
+      group.add(bRing);
+
       city.add(group);
-      shopTowers.push({ group, mesh, edges, beacon, baseH: sh, phase: idx * 0.85 });
+      shopTowers.push({ group, mesh, edges, cap, beacon, bRing, baseH: sh, phase: idx * 0.82 });
     });
 
-    // 3) Central Buyer GPS Location Crystal + Expanding 500m Ground Pulse
-    const pinGeo = new THREE.OctahedronGeometry(0.32, 0);
+    // 3) Central Buyer GPS Landmark (Glass Beam + Sapphire Crystal + Dual Staggered 500m Radar Waves)
+    const beamGeo = new THREE.CylinderGeometry(0.05, 0.24, 1.35, 16, 1, true);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.26,
+      side: THREE.DoubleSide,
+    });
+    const centerBeam = new THREE.Mesh(beamGeo, beamMat);
+    centerBeam.position.set(0, 0.68, 0);
+    city.add(centerBeam);
+
+    const pinGeo = new THREE.OctahedronGeometry(0.34, 0);
     const pinMat = new THREE.MeshPhysicalMaterial({
       color: 0x38bdf8,
       emissive: 0x0284c7,
-      emissiveIntensity: 0.9,
-      roughness: 0.12,
+      emissiveIntensity: 0.95,
+      roughness: 0.1,
       metalness: 0.2,
       clearcoat: 1,
     });
     const centerPin = new THREE.Mesh(pinGeo, pinMat);
-    centerPin.position.set(0, 0.75, 0);
+    centerPin.position.set(0, 1.05, 0);
     city.add(centerPin);
-    disposables.push(pinGeo, pinMat);
+    disposables.push(beamGeo, beamMat, pinGeo, pinMat);
 
-    const pulseRingGeo = new THREE.RingGeometry(0.45, 0.54, 64);
-    const pulseRingMat = new THREE.MeshBasicMaterial({
-      color: 0x34d399,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.75,
+    const pulseRingGeo = new THREE.RingGeometry(0.46, 0.54, 64);
+    const pulseRings = [0, 0.5].map(offset => {
+      const m = new THREE.MeshBasicMaterial({
+        color: 0x34d399,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.7,
+      });
+      disposables.push(m);
+      const ring = new THREE.Mesh(pulseRingGeo, m);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.04;
+      city.add(ring);
+      return { ring, mat: m, offset };
     });
-    const pulseRing = new THREE.Mesh(pulseRingGeo, pulseRingMat);
-    pulseRing.rotation.x = -Math.PI / 2;
-    pulseRing.position.y = 0.04;
-    city.add(pulseRing);
-    disposables.push(pulseRingGeo, pulseRingMat);
+    disposables.push(pulseRingGeo);
 
-    // 4) Luminous Street-Grid Route Paths + Real-Time Light Packets
+    // 4) Street-Grid Route Pulses + Elevated Parabolic Live-Stock Arcs
     const routes = [];
-    const packetGeo = new THREE.SphereGeometry(0.085, 10, 10);
+    const arcs = [];
+    const packetGeo = new THREE.SphereGeometry(0.082, 10, 10);
     const packetMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    const routeLineMat = new THREE.LineBasicMaterial({
-      color: 0x34d399,
-      transparent: true,
-      opacity: 0.68,
-    });
-    disposables.push(packetGeo, packetMat, routeLineMat);
+    const arcPulseMat = new THREE.MeshBasicMaterial({ color: 0x6ee7b7 });
+    const routeLineMat = new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.72 });
+    const arcLineMat = new THREE.LineBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.34 });
+    disposables.push(packetGeo, packetMat, arcPulseMat, routeLineMat, arcLineMat);
 
-    shopCoords.forEach(([sx, sz], idx) => {
-      // Manhattan-style street path (L-shaped along real city grid roads)
+    shopCoords.forEach(([sx, sz, sh], idx) => {
+      // Manhattan street path
       const turnFirstX = idx % 2 === 0;
       const p0 = new THREE.Vector3(0, 0.06, 0);
       const p1 = turnFirstX ? new THREE.Vector3(sx, 0.06, 0) : new THREE.Vector3(0, 0.06, sz);
@@ -1134,39 +1256,105 @@ export function mountWelcomeShowcase3D(container) {
       path.add(new THREE.LineCurve3(p0, p1));
       path.add(new THREE.LineCurve3(p1, p2));
 
-      const pts = [p0, p1, p2];
-      const lGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      const lGeo = new THREE.BufferGeometry().setFromPoints([p0, p1, p2]);
       disposables.push(lGeo);
       city.add(new THREE.Line(lGeo, routeLineMat));
 
       const packet = new THREE.Mesh(packetGeo, packetMat);
       city.add(packet);
-      routes.push({
-        packet,
-        path,
-        offset: idx / shopCoords.length,
-        speed: 0.24 + (idx % 3) * 0.05,
-      });
+      routes.push({ packet, path, offset: idx / shopCoords.length, speed: 0.25 + (idx % 3) * 0.05 });
+
+      // Elevated parabolic stock-signal arc for top 5 nearby stores
+      if (idx < 5) {
+        const startV = new THREE.Vector3(0, 1.0, 0);
+        const endV = new THREE.Vector3(sx, sh + 0.48, sz);
+        const midV = new THREE.Vector3(sx * 0.5, Math.max(sh, 1.8) + 1.45, sz * 0.5);
+        const curve = new THREE.QuadraticBezierCurve3(startV, midV, endV);
+        const aGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(32));
+        disposables.push(aGeo);
+        city.add(new THREE.Line(aGeo, arcLineMat));
+
+        const spark = new THREE.Mesh(packetGeo, arcPulseMat);
+        spark.scale.setScalar(0.75);
+        city.add(spark);
+        arcs.push({ spark, curve, offset: idx * 0.2, speed: 0.34 + idx * 0.03 });
+      }
     });
 
-    // Pointer parallax
+    // 5) Live Boulevard Traffic Lights gliding smoothly along main cross avenues
+    const trafficGeo = new THREE.BoxGeometry(0.18, 0.06, 0.09);
+    const headMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+    disposables.push(trafficGeo, headMat, tailMat);
+    const cars = [];
+    for (let i = 0; i < (isMobile ? 8 : 14); i++) {
+      const axis = i % 2 === 0 ? 'x' : 'z';
+      const dir = i % 4 < 2 ? 1 : -1;
+      const lane = dir * 0.14;
+      const car = new THREE.Mesh(trafficGeo, dir > 0 ? headMat : tailMat);
+      if (axis === 'z') car.rotation.y = Math.PI / 2;
+      car.position.y = 0.04;
+      city.add(car);
+      cars.push({ car, axis, dir, lane, offset: (i / 14) * 20 - 10, speed: 1.45 + (i % 3) * 0.35 });
+    }
+
+    // 6) Calm Rising Ambient City Fireflies (crisp depth motes)
+    const moteCount = isMobile ? 55 : 100;
+    const motePos = new Float32Array(moteCount * 3);
+    for (let i = 0; i < moteCount; i++) {
+      motePos[i * 3] = (Math.random() - 0.5) * 16;
+      motePos[i * 3 + 1] = 0.4 + Math.random() * 5.2;
+      motePos[i * 3 + 2] = (Math.random() - 0.5) * 16;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    const moteMat = new THREE.PointsMaterial({
+      color: 0xa7f3d0,
+      size: 0.058,
+      transparent: true,
+      opacity: 0.6,
+      depthWrite: false,
+    });
+    const motes = new THREE.Points(moteGeo, moteMat);
+    city.add(motes);
+    disposables.push(moteGeo, moteMat);
+
+    // Interactive Pointer Parallax + Drag-to-Orbit in the 3D sky
     let px = 0, py = 0;
+    let dragging = false;
+    let lastDragX = 0;
+    let userOrbitVel = 0;
+
     const onMove = e => {
       px = (e.clientX / window.innerWidth) * 2 - 1;
       py = (e.clientY / window.innerHeight) * 2 - 1;
+      if (dragging) {
+        const dx = e.clientX - lastDragX;
+        lastDragX = e.clientX;
+        userOrbitVel = dx * 0.0045;
+        city.rotation.y += userOrbitVel;
+      }
     };
+    const onDown = e => {
+      if (e.target.closest?.('.role-gate-card')) return;
+      dragging = true;
+      lastDragX = e.clientX;
+    };
+    const onUp = () => { dragging = false; };
     const onResize = () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     };
     window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', onDown, { passive: true });
+    window.addEventListener('pointerup', onUp, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
 
     const moodCfg = {
-      idle:   { shopEmissive: new THREE.Color(0x10b981), edge: new THREE.Color(0x6ee7b7), route: new THREE.Color(0x34d399), towerBoost: 1.0, camY: baseCamY, camZ: baseCamZ },
-      buyer:  { shopEmissive: new THREE.Color(0x14b8a6), edge: new THREE.Color(0x5eead4), route: new THREE.Color(0x38bdf8), towerBoost: 1.04, camY: baseCamY - 0.55, camZ: baseCamZ - 0.85 },
-      seller: { shopEmissive: new THREE.Color(0xd97706), edge: new THREE.Color(0xfcd34d), route: new THREE.Color(0xfbbf24), towerBoost: 1.24, camY: baseCamY - 0.35, camZ: baseCamZ - 0.65 },
+      idle:   { shopEm: new THREE.Color(0x34d399), edge: new THREE.Color(0x6ee7b7), route: new THREE.Color(0x34d399), towerBoost: 1.0, camY: baseCamY, camZ: baseCamZ },
+      buyer:  { shopEm: new THREE.Color(0x2dd4bf), edge: new THREE.Color(0x5eead4), route: new THREE.Color(0x38bdf8), towerBoost: 1.05, camY: baseCamY - 0.55, camZ: baseCamZ - 0.9 },
+      seller: { shopEm: new THREE.Color(0xf59e0b), edge: new THREE.Color(0xfcd34d), route: new THREE.Color(0xfbbf24), towerBoost: 1.24, camY: baseCamY - 0.35, camZ: baseCamZ - 0.65 },
     };
 
     let rafId = 0;
@@ -1184,10 +1372,13 @@ export function mountWelcomeShowcase3D(container) {
       const easeOut = 1 - Math.pow(1 - entryProg, 3);
 
       const target = moodCfg[mood] || moodCfg.idle;
-      shopMat.emissive.lerp(target.shopEmissive, 0.07);
+      shopSideMat.emissive.lerp(target.shopEm, 0.07);
+      shopRoofMat.color.lerp(target.shopEm, 0.07);
       shopEdgeMat.color.lerp(target.edge, 0.07);
       beaconMat.color.lerp(target.edge, 0.07);
+      beaconRingMat.color.lerp(target.edge, 0.07);
       routeLineMat.color.lerp(target.route, 0.07);
+      arcLineMat.color.lerp(target.route, 0.07);
       smoothBoost += (target.towerBoost - smoothBoost) * 0.08;
 
       if (warping) {
@@ -1197,37 +1388,72 @@ export function mountWelcomeShowcase3D(container) {
       const targetCamZ = warping ? target.camZ - warpProg * 6.5 : target.camZ + (1 - easeOut) * 2.8;
       const targetCamY = warping ? target.camY - warpProg * 3.2 : target.camY + (1 - easeOut) * 1.4;
       camera.position.z += (targetCamZ - camera.position.z) * (warping ? 0.16 : 0.07);
-      camera.position.y += (targetCamY - py * 0.65 - camera.position.y) * 0.06;
-      camera.position.x += (px * 1.35 - camera.position.x) * 0.05;
-      camera.lookAt(0, 0.35, 0);
+      camera.position.y += (targetCamY - py * 0.6 - camera.position.y) * 0.06;
+      camera.position.x += (px * 1.4 - camera.position.x) * 0.05;
+      camera.lookAt(0, 0.45, 0);
 
-      // Slow dignified architectural turntable
-      city.rotation.y += warping ? 0.018 : 0.0022;
+      // Dignified turntable + smooth inertial coasting after drag
+      if (!dragging) {
+        userOrbitVel *= 0.94;
+        city.rotation.y += (warping ? 0.018 : 0.0021) + userOrbitVel;
+      }
 
-      // Central GPS beacon bob + expanding 500m street pulse
-      centerPin.position.y = 0.78 + Math.sin(t * 2.4) * 0.1;
-      centerPin.rotation.y = t * 1.2;
+      // Central GPS beacon & staggered 500m radar waves
+      centerPin.position.y = 1.05 + Math.sin(t * 2.5) * 0.11;
+      centerPin.rotation.y = t * 1.3;
+      for (const pr of pulseRings) {
+        const p = (t * 0.42 + pr.offset) % 1;
+        pr.ring.scale.setScalar(0.5 + p * 8.6);
+        pr.mat.opacity = (1 - p) * 0.52;
+      }
 
-      const p = (t * 0.45) % 1;
-      pulseRing.scale.setScalar(0.5 + p * 8.2);
-      pulseRingMat.opacity = (1 - p) * 0.55;
-
-      // Animate shop towers & floating beacons
+      // Animate partner shop towers, cornice caps & orbital beacon rings
       for (const st of shopTowers) {
         const h = st.baseH * smoothBoost;
         st.mesh.scale.y = h;
         st.mesh.position.y = h * 0.5;
         st.edges.scale.y = h;
         st.edges.position.y = h * 0.5;
-        st.beacon.position.y = h + 0.38 + Math.sin(t * 2.2 + st.phase) * 0.09;
-        st.beacon.rotation.y = t * 1.4 + st.phase;
+        st.cap.position.y = h + 0.03;
+        const by = h + 0.46 + Math.sin(t * 2.2 + st.phase) * 0.09;
+        st.beacon.position.y = by;
+        st.beacon.rotation.y = t * 1.5 + st.phase;
+        st.bRing.position.y = by;
+        st.bRing.rotation.z = -t * 1.8 + st.phase;
+        st.bRing.rotation.x = Math.PI * 0.42 + Math.sin(t + st.phase) * 0.18;
       }
 
-      // Stream glowing delivery/route light packets along city streets
+      // Stream street-grid route packets
       for (const r of routes) {
         const u = (t * r.speed + r.offset) % 1;
         r.packet.position.copy(r.path.getPointAt(u));
       }
+
+      // Stream elevated parabolic stock-signal sparks
+      for (const a of arcs) {
+        const u = (t * a.speed + a.offset) % 1;
+        a.spark.position.copy(a.curve.getPoint(u));
+      }
+
+      // Glide boulevard traffic lights smoothly
+      for (const c of cars) {
+        let pos = ((c.offset + t * c.speed * c.dir + 11) % 22 + 22) % 22 - 11;
+        if (c.axis === 'x') {
+          c.car.position.x = pos;
+          c.car.position.z = c.lane;
+        } else {
+          c.car.position.z = pos;
+          c.car.position.x = c.lane;
+        }
+      }
+
+      // Gentle rising atmospheric fireflies
+      const arr = moteGeo.attributes.position.array;
+      for (let i = 0; i < moteCount; i++) {
+        arr[i * 3 + 1] += 0.0045;
+        if (arr[i * 3 + 1] > 5.8) arr[i * 3 + 1] = 0.4;
+      }
+      moteGeo.attributes.position.needsUpdate = true;
 
       renderer.render(scene, camera);
     }
@@ -1236,6 +1462,8 @@ export function mountWelcomeShowcase3D(container) {
     cleanup = () => {
       cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerup', onUp);
       window.removeEventListener('resize', onResize);
       for (const d of disposables) d.dispose();
       renderer.dispose();
