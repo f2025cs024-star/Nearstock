@@ -8,6 +8,7 @@ import {
   animateHomeScroll, animateBuyerEnter, animateSellerScroll, animateSellerItems,
 } from './motion.js';
 import { initAiAssistant } from './chat.js';
+import { initAmbient3D, mountNetworkRadar3D, mountSellerPrism3D } from './three-scenes.js';
 
 const app = document.querySelector('#app');
 const headerNav = document.querySelector('#header-nav');
@@ -17,6 +18,8 @@ const dialog = document.querySelector('#dialog');
 const toast = document.querySelector('#toast');
 
 let data, activeMap, toastTimer, placeholderTimer, orderCountdownTimer;
+let ambient3D = null;
+let activePage3D = null;
 let navigation = 0;
 let cleanupFullscreen = null;
 let routeRenderRevision = 0;
@@ -177,6 +180,7 @@ function toggleTheme() {
     btn.title = nextDark ? 'Switch to light mode' : 'Switch to dark mode';
   }
   activeMap?.setTheme?.(nextDark);
+  ambient3D?.setTheme?.(nextDark);
 }
 
 function selectOptions(choices, value) {
@@ -412,8 +416,19 @@ function renderHome(version) {
       <div class="section-head">
         <div>
           <h2 id="steps-heading">How NearStock works</h2>
-          <p>Engineered with a C++ AVL Tree, Linked List registry, Trie search, Dijkstra road graph, and live Google Maps street routing.</p>
+          <p>Engineered with a C++ AVL Tree, Linked List registry, Trie search, Dijkstra road graph, Merge Sort ranking, and live Google Maps street routing.</p>
         </div>
+      </div>
+      <div class="radar-3d-showcase">
+        <div class="radar-3d-copy">
+          <span class="eyebrow"><span class="eyebrow-dot"></span> Live 3D Spatial Engine</span>
+          <h3>Real-time 500 m hyperlocal routing</h3>
+          <p>Move your cursor over the 3D radar to see how NearStock snaps GPS coordinates via our C++ AVL Tree and traces shortest paths to stocked neighborhood stores.</p>
+          <div class="role-tags">
+            <span>AVL Spatial Tree</span><span>Merge Sort Ranking</span><span>Dijkstra Graph</span>
+          </div>
+        </div>
+        <div class="radar-3d-stage" id="home-radar-3d" aria-hidden="true"></div>
       </div>
       <div class="steps-grid">
         <article class="step-card">
@@ -617,6 +632,8 @@ function renderHome(version) {
     },
   });
   bindFullscreen(document.querySelector('#hero-map-shell'), document.querySelector('#hero-fullscreen'), activeMap);
+  activePage3D?.dispose?.();
+  activePage3D = mountNetworkRadar3D(document.querySelector('#home-radar-3d'));
   animateHomeScroll(app);
 }
 
@@ -1390,6 +1407,7 @@ function renderSellerLobby() {
         <h1>Manage your store or register a new shop</h1>
         <p>Publish live shelf stock, set your own prices, and let buyers within 500 m discover your store on the map.</p>
       </div>
+      <div class="seller-3d-prism" id="seller-prism-3d" aria-hidden="true"></div>
       <div class="lobby-actions">
         <button type="button" class="primary" id="lobby-register-shop">${icon('Plus')} Register your shop</button>
         <a class="secondary" href="#buyer">${icon('Map')} Preview Buyer Map</a>
@@ -1459,6 +1477,8 @@ function renderSellerLobby() {
     seller.lobbyArea = event.target.value;
     renderSellerLobby();
   });
+  activePage3D?.dispose?.();
+  activePage3D = mountSellerPrism3D(document.querySelector('#seller-prism-3d'));
 }
 
 function renderSeller(skipHeroAnim = false) {
@@ -2554,6 +2574,8 @@ function renderRoute(focus = false) {
   cleanupFullscreen = null;
   activeMap?.disconnect();
   activeMap = null;
+  activePage3D?.dispose?.();
+  activePage3D = null;
   if (dialog.open) dialog.close();
   toast.hidden = true;
 
@@ -2707,6 +2729,7 @@ async function startApp() {
       if (!location.hash || location.hash === '#home') location.hash = '#buyer';
     }
     document.querySelector('#footer-area').textContent = `${data.neighborhood} · ${data.shops.length} local shops`;
+    if (!ambient3D) ambient3D = initAmbient3D(document.querySelector('.ambient-bg'));
     renderRoute();
     initAiAssistant({
       getContext() {

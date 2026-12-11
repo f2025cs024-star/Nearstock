@@ -1,25 +1,6 @@
 // Three.js 3D Reactive Liquid-Glass Neural Orb for NearStock AI
-// Dynamically loads Three.js ESM with automatic CSS fallback if offline or reduced-motion.
-
-let threePromise = null;
-
-function loadThree() {
-  if (threePromise) return threePromise;
-  const cdns = [
-    'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js',
-    'https://unpkg.com/three@0.170.0/build/three.module.js',
-  ];
-  threePromise = (async () => {
-    for (const url of cdns) {
-      try {
-        return await import(url);
-      } catch {}
-    }
-    threePromise = null;
-    return null;
-  })();
-  return threePromise;
-}
+// Shares the cached Three.js ESM loader from three-scenes.js with automatic CSS fallback.
+import { loadThree } from './three-scenes.js';
 
 export function createAiOrb(container, { size = 44, detail = 4, particles = 64 } = {}) {
   let mode = 'idle'; // 'idle' | 'thinking' | 'listening' | 'speaking'
