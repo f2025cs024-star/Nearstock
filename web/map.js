@@ -549,25 +549,29 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
     scrollWheelZoom: !options.hero,
     attributionControl: false,
     dragging: true,
-    touchZoom: false,
+    touchZoom: true,
+    zoomAnimation: true,
+    fadeAnimation: true,
+    markerZoomAnimation: true,
     tap: false,
     bounceAtZoomLimits: false,
     inertia: true,
     inertiaDeceleration: 2000,
     inertiaMaxSpeed: 2200,
     easeLinearity: 0.2,
-    wheelDebounceTime: 25,
-    wheelPxPerZoomLevel: 90,
-    zoomSnap: 0,
-    zoomDelta: 0.5,
+    wheelDebounceTime: 10,
+    wheelPxPerZoomLevel: 35,
+    zoomSnap: 0.5,
+    zoomDelta: 1,
   });
 
   if (typeof options.onMapPick === 'function') {
     map.on('click', event => options.onMapPick({lat: event.latlng.lat, lng: event.latlng.lng}));
   }
 
-  // Two-finger-only touch panning (up, down, left, right) + simultaneous pinch zoom.
-  // Single finger on touchscreens never moves the map (scrolls page normally + shows brief hint).
+  // Two-finger-only touch gestures using Leaflet's native GPU TouchZoom + Dragging:
+  // - 1 finger: NEVER moves the map (scrolls page smoothly + flashes brief hint).
+  // - 2 fingers: simultaneous smooth GPU pinch-zoom & 2D pan with ZERO tile flashing/disappearing!
   const touchHint = document.createElement('div');
   touchHint.className = 'map-touch-hint';
   touchHint.textContent = 'Use two fingers to move the map';
@@ -586,16 +590,6 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
   };
 
   let singleStart = null;
-  let twoMid = null;
-  let twoDist = 0;
-
-  const touchMetrics = touches => {
-    const a = touches[0], b = touches[1];
-    return {
-      mid: {x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2},
-      dist: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY),
-    };
-  };
 
   mapEl.addEventListener('pointerdown', event => {
     if (event.pointerType === 'mouse') map.dragging.enable();
@@ -603,17 +597,13 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
   }, {capture: true});
 
   mapEl.addEventListener('touchstart', event => {
-    map.dragging.disable();
     if (event.touches.length === 1) {
-      twoMid = null;
-      twoDist = 0;
+      map.dragging.disable();
       singleStart = {x: event.touches[0].clientX, y: event.touches[0].clientY};
     } else if (event.touches.length >= 2) {
       singleStart = null;
       hideTouchHint();
-      const m = touchMetrics(event.touches);
-      twoMid = m.mid;
-      twoDist = m.dist;
+      map.dragging.enable();
     }
   }, {passive: true, capture: true});
 
@@ -630,46 +620,44 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
       return; // allow normal 1-finger page scroll
     }
     if (event.touches.length >= 2) {
+      // Prevent browser page zoom/bounce while Leaflet's native GPU TouchZoom pans & zooms cleanly
       event.preventDefault();
-      event.stopPropagation();
-      const m = touchMetrics(event.touches);
-      if (twoMid) {
-        const panX = twoMid.x - m.mid.x;
-        const panY = twoMid.y - m.mid.y;
-        if (panX !== 0 || panY !== 0) {
-          map.panBy([panX, panY], {animate: false});
-        }
-      }
-      if (twoDist > 12 && m.dist > 12) {
-        const scale = m.dist / twoDist;
-        if (Math.abs(scale - 1) > 0.008) {
-          const rect = mapEl.getBoundingClientRect();
-          const focal = L.point(m.mid.x - rect.left, m.mid.y - rect.top);
-          const nextZoom = Math.min(19, Math.max(2, map.getZoom() + Math.log2(scale)));
-          map.setZoomAround(focal, nextZoom, {animate: false});
-        }
-      }
-      twoMid = m.mid;
-      twoDist = m.dist;
     }
   }, {passive: false, capture: true});
 
   mapEl.addEventListener('touchend', event => {
     if (event.touches.length < 2) {
-      twoMid = null;
-      twoDist = 0;
+      map.dragging.disable();
     }
     if (event.touches.length === 0) {
       singleStart = null;
     }
   }, {passive: true, capture: true});
 
-  // Smooth 2D trackpad panning (up/down/left/right) while keeping pinch-zoom & mouse-wheel zoom
+  // Smooth 2D trackpad panning (up/down/left/right) + snappy pinch-zoom & mouse-wheel zoom
   let isFullscreen = false;
   let lastTrackpadAt = 0;
+  let pinchAccum = 0;
+  let pinchResetTimer = null;
   mapEl.addEventListener('wheel', event => {
     if (options.hero && !isFullscreen) return; // allow normal page scroll over embedded Home map
-    if (event.ctrlKey) return; // trackpad pinch-to-zoom or Ctrl+wheel -> let Leaflet zoom
+    if (event.ctrlKey) {
+      // Snappy trackpad pinch-to-zoom around cursor using GPU zoom animation
+      event.preventDefault();
+      event.stopPropagation();
+      pinchAccum += -event.deltaY * 0.022;
+      clearTimeout(pinchResetTimer);
+      pinchResetTimer = setTimeout(() => { pinchAccum = 0; }, 180);
+      if (Math.abs(pinchAccum) >= 0.45) {
+        const rect = mapEl.getBoundingClientRect();
+        const focal = L.point(event.clientX - rect.left, event.clientY - rect.top);
+        const step = Math.max(-1.5, Math.min(1.5, pinchAccum));
+        pinchAccum = 0;
+        const next = Math.min(19, Math.max(2, map.getZoom() + step));
+        map.setZoomAround(focal, next, {animate: true});
+      }
+      return;
+    }
     const now = performance.now();
     const absX = Math.abs(event.deltaX);
     const absY = Math.abs(event.deltaY);
@@ -688,7 +676,7 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
   let usingBackupTiles = false;
   const streetLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    keepBuffer: 3,
+    keepBuffer: 4,
     updateWhenIdle: false,
     updateWhenZooming: false,
   });
@@ -701,7 +689,7 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
   });
   const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
     maxZoom: 19,
-    keepBuffer: 3,
+    keepBuffer: 4,
     updateWhenIdle: false,
     updateWhenZooming: false,
   });
@@ -965,7 +953,10 @@ function createLeafletEngine(L, container, data, nodes, shopsByNode, options, re
 
   return {
     update(next) { paintOverlay(next); },
-    zoom(delta) { map.setZoom(map.getZoom() + (delta > 0 ? 1 : -1)); },
+    zoom(delta) {
+      const target = Math.min(19, Math.max(2, Math.round(map.getZoom()) + (delta > 0 ? 1 : -1)));
+      map.setZoom(target, {animate: true});
+    },
     setSatellite(enabled) {
       satellite = enabled;
       syncBaseLayer();
