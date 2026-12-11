@@ -688,14 +688,50 @@ function resultCard(match, label, chosen, startId, index, loadingRoad = false) {
 }
 
 function compareMatches(left, right) {
+  const leftIn = (left.listing.quantity || 0) > 0 ? 0 : 1;
+  const rightIn = (right.listing.quantity || 0) > 0 ? 0 : 1;
+  const leftDist = Math.round(matchDistance(left));
+  const rightDist = Math.round(matchDistance(right));
+  const leftQty = left.listing.quantity ?? -1;
+  const rightQty = right.listing.quantity ?? -1;
+  const leftAccept = Number(left.shop.acceptMinutes) || 10;
+  const rightAccept = Number(right.shop.acceptMinutes) || 10;
+  const leftUpdated = left.listing.updated || '';
+  const rightUpdated = right.listing.updated || '';
+
   if (buyer.sortBy === 'price') {
-    return left.listing.price - right.listing.price ||
-      matchDistance(left) - matchDistance(right) ||
-      left.shop.id - right.shop.id;
+    return leftIn - rightIn
+      || left.listing.price - right.listing.price
+      || leftDist - rightDist
+      || rightQty - leftQty
+      || leftAccept - rightAccept
+      || (leftUpdated === rightUpdated ? 0 : (leftUpdated > rightUpdated ? -1 : 1))
+      || left.shop.id - right.shop.id;
   }
-  return matchDistance(left) - matchDistance(right) ||
-    left.listing.price - right.listing.price ||
-    left.shop.id - right.shop.id;
+  return leftDist - rightDist
+    || leftIn - rightIn
+    || left.listing.price - right.listing.price
+    || rightQty - leftQty
+    || leftAccept - rightAccept
+    || (leftUpdated === rightUpdated ? 0 : (leftUpdated > rightUpdated ? -1 : 1))
+    || left.shop.id - right.shop.id;
+}
+
+// Stable O(n log n) Merge Sort mirroring the C++ backend ranking engine
+function mergeSortMatches(items, compare) {
+  if (items.length <= 1) return items.slice();
+  const mid = items.length >> 1;
+  const left = mergeSortMatches(items.slice(0, mid), compare);
+  const right = mergeSortMatches(items.slice(mid), compare);
+  const merged = [];
+  let i = 0, j = 0;
+  while (i < left.length && j < right.length) {
+    if (compare(left[i], right[j]) <= 0) merged.push(left[i++]);
+    else merged.push(right[j++]);
+  }
+  while (i < left.length) merged.push(left[i++]);
+  while (j < right.length) merged.push(right[j++]);
+  return merged;
 }
 
 function renderHud(match, start) {
@@ -726,10 +762,10 @@ function showResults(result, start, selected = null, fetchLiveRoute = true, user
       uniqueAll.push(item);
     }
   }
-  const filtered = buyer.inStockOnly
+  const rawFiltered = buyer.inStockOnly
     ? uniqueAll.filter(item => (item.listing.quantity || 0) > 0)
     : uniqueAll;
-  filtered.sort(compareMatches);
+  const filtered = mergeSortMatches(rawFiltered, compareMatches);
 
   const defaultSelected = filtered.find(item => (item.listing.quantity || 0) > 0)?.shop.id ?? filtered[0]?.shop.id;
   const activeSelected = selected && filtered.some(item => item.shop.id === selected) ? selected : defaultSelected;
@@ -743,8 +779,21 @@ function showResults(result, start, selected = null, fetchLiveRoute = true, user
 
   results.innerHTML = filtered.length ? filtered.map((item, idx) => {
     let label = 'More shops with stock';
-    if (idx === 0) label = buyer.sortBy === 'price' ? 'Best price nearby' : 'Closest shop';
-    else if (idx === 1 && !(filtered[0].listing.quantity > 0)) label = 'Closest alternative with stock';
+    const tiedWithNext = idx === 0 && filtered.length > 1
+      && (item.shop.node === filtered[1].shop.node || Math.round(matchDistance(item)) === Math.round(matchDistance(filtered[1])));
+    if (idx === 0) {
+      if (buyer.sortBy === 'price') label = 'Best price nearby';
+      else if (tiedWithNext && (item.listing.quantity || 0) > 0) {
+        const rival = filtered[1];
+        if (!((rival.listing.quantity || 0) > 0)) label = 'Same spot · In stock';
+        else if (item.listing.price < rival.listing.price) label = 'Same spot · Best price';
+        else if ((item.listing.quantity || 0) > (rival.listing.quantity || 0)) label = 'Same spot · More stock';
+        else if ((item.shop.acceptMinutes || 10) < (rival.shop.acceptMinutes || 10)) label = `Same spot · Faster accept (${item.shop.acceptMinutes}m)`;
+        else label = 'Closest shop · Freshest stock';
+      } else {
+        label = 'Closest shop';
+      }
+    } else if (idx === 1 && !(filtered[0].listing.quantity > 0)) label = 'Closest alternative with stock';
     else if (!(item.listing.quantity > 0)) label = 'Out of stock';
     return resultCard(item, label, item.shop.id === activeSelected, start, idx, fetchLiveRoute);
   }).join('') : `<div class="empty-state">${tile('MapPin')}<h3>No matching shops</h3>

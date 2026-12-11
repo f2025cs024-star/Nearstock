@@ -504,13 +504,54 @@ class Market {
       }
     }
 
-    const candidates = [];
+    // Stable O(n log n) Merge Sort with 6-level tie-breaking for shops at the same location:
+    // 1. Road distance (asc) -> 2. In-stock first -> 3. Lowest price (asc)
+    // -> 4. Higher available stock (desc) -> 5. Faster acceptance timer (asc)
+    // -> 6. Freshest stock update (desc) -> 7. Shop ID (asc)
+    const compareCandidates = (a, b) => {
+      if (a.meters !== b.meters) return a.meters - b.meters;
+      if (a.inStockRank !== b.inStockRank) return a.inStockRank - b.inStockRank;
+      if (a.price !== b.price) return a.price - b.price;
+      if (a.quantity !== b.quantity) return b.quantity - a.quantity;
+      if (a.acceptMinutes !== b.acceptMinutes) return a.acceptMinutes - b.acceptMinutes;
+      if (a.updated !== b.updated) return a.updated > b.updated ? -1 : 1;
+      return a.shopId - b.shopId;
+    };
+
+    const mergeSort = arr => {
+      if (arr.length <= 1) return arr;
+      const mid = arr.length >> 1;
+      const left = mergeSort(arr.slice(0, mid));
+      const right = mergeSort(arr.slice(mid));
+      const out = [];
+      let i = 0, j = 0;
+      while (i < left.length && j < right.length) {
+        if (compareCandidates(left[i], right[j]) <= 0) out.push(left[i++]);
+        else out.push(right[j++]);
+      }
+      while (i < left.length) out.push(left[i++]);
+      while (j < right.length) out.push(right[j++]);
+      return out;
+    };
+
+    const rawCandidates = [];
     for (const [shopId, listing] of listings) {
       const shop = this.shops.get(shopId);
       if (!shop || !dist.has(shop.node)) continue;
-      candidates.push({meters: dist.get(shop.node), price: listing.price, shopId, shop, listing});
+      const qty = listing.quantity === null ? -1 : Number(listing.quantity);
+      rawCandidates.push({
+        meters: dist.get(shop.node),
+        inStockRank: qty > 0 ? 0 : 1,
+        price: listing.price,
+        quantity: qty,
+        acceptMinutes: Number(shop.acceptMinutes) || 10,
+        updated: listing.updated || '',
+        shopId,
+        shop,
+        listing,
+      });
     }
-    candidates.sort((a, b) => a.meters - b.meters || a.price - b.price || a.shopId - b.shopId);
+    const candidates = mergeSort(rawCandidates);
 
     const buildMatch = cand => {
       const nodePath = [cand.shop.node];

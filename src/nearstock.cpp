@@ -613,23 +613,77 @@ SearchResult Market::search(int product, int start, int radius, std::size_t limi
         }
     }
 
-    // Ranking uses road distance, then price in paisa, then a stable shop ID.
-    using Candidate = std::tuple<int, int, int>;
-    std::optional<Candidate> nearest;
-    std::priority_queue<Candidate, std::vector<Candidate>, std::greater<>> available;
+    // Stable O(n log n) Merge Sort with 6-level multi-criteria tie-breaking:
+    // Handles shops at the exact same location (same distance) with the same product cleanly:
+    //   1. Road distance (ascending)
+    //   2. In-stock availability (stocked before out-of-stock/unconfirmed)
+    //   3. Lowest price (ascending)
+    //   4. Higher available stock quantity (descending)
+    //   5. Faster seller acceptance timer acceptMinutes (ascending)
+    //   6. Freshest stock update timestamp (descending), then stable shop ID (ascending)
+    struct Candidate {
+        int meters;
+        int inStockRank; // 0 = in stock, 1 = out of stock / unconfirmed
+        int price;
+        int quantity;
+        int acceptMinutes;
+        std::string updated;
+        int shopId;
+    };
+
+    const auto comesBefore = [](const Candidate& a, const Candidate& b) {
+        if (a.meters != b.meters) return a.meters < b.meters;
+        if (a.inStockRank != b.inStockRank) return a.inStockRank < b.inStockRank;
+        if (a.price != b.price) return a.price < b.price;
+        if (a.quantity != b.quantity) return a.quantity > b.quantity;
+        if (a.acceptMinutes != b.acceptMinutes) return a.acceptMinutes < b.acceptMinutes;
+        if (a.updated != b.updated) return a.updated > b.updated;
+        return a.shopId < b.shopId;
+    };
+
+    const auto mergeSort = [&](std::vector<Candidate>& items) {
+        if (items.size() <= 1) return;
+        std::vector<Candidate> buffer(items.size());
+        auto sortRange = [&](auto&& self, std::size_t left, std::size_t right) -> void {
+            if (right - left <= 1) return;
+            const std::size_t mid = left + (right - left) / 2;
+            self(self, left, mid);
+            self(self, mid, right);
+            std::size_t i = left, j = mid, k = left;
+            while (i < mid && j < right) {
+                if (!comesBefore(items[j], items[i])) buffer[k++] = items[i++];
+                else buffer[k++] = items[j++];
+            }
+            while (i < mid) buffer[k++] = items[i++];
+            while (j < right) buffer[k++] = items[j++];
+            for (std::size_t idx = left; idx < right; ++idx) items[idx] = std::move(buffer[idx]);
+        };
+        sortRange(sortRange, 0, items.size());
+    };
+
+    std::vector<Candidate> allCandidates;
+    allCandidates.reserve(listings->second.size());
     for (const auto& [shopId, listing] : listings->second) {
         const auto& shop = state_.shops.at(shopId);
         const auto reachable = distance.find(shop.node);
         if (reachable == distance.end()) continue;
-        const Candidate candidate{reachable->second, listing.price, shopId};
-        if (!nearest || candidate < *nearest) nearest = candidate;
-        if (listing.quantity.value_or(0) > 0) available.push(candidate);
+        const int qty = listing.quantity.value_or(-1);
+        allCandidates.push_back(Candidate{
+            reachable->second,
+            qty > 0 ? 0 : 1,
+            listing.price,
+            qty,
+            shop.acceptMinutes,
+            listing.updated,
+            shopId,
+        });
     }
 
+    mergeSort(allCandidates);
+
     const auto match = [&](const Candidate& candidate) {
-        const auto [meters, price, shopId] = candidate;
-        const auto& shop = state_.shops.at(shopId);
-        Match output{shop, listings->second.at(shopId), meters, {shop.node}, {}};
+        const auto& shop = state_.shops.at(candidate.shopId);
+        Match output{shop, listings->second.at(candidate.shopId), candidate.meters, {shop.node}, {}};
         for (int node = shop.node; node != start;) {
             const auto& parent = previous.at(node);
             const auto& road = roads_[parent.road];
@@ -642,10 +696,11 @@ SearchResult Market::search(int product, int start, int radius, std::size_t limi
         return output;
     };
 
-    if (nearest) result.nearest = match(*nearest);
-    while (!available.empty() && result.available.size() < limit) {
-        result.available.push_back(match(available.top()));
-        available.pop();
+    if (!allCandidates.empty()) result.nearest = match(allCandidates.front());
+    for (const auto& cand : allCandidates) {
+        if (cand.inStockRank != 0) continue;
+        result.available.push_back(match(cand));
+        if (result.available.size() >= limit) break;
     }
     return result;
 }
