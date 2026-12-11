@@ -1480,18 +1480,21 @@ function renderSellerLobby() {
   const myShops = data.shops.filter(s => myIds.has(s.id));
   const storeCardHtml = (shop, isMine = false) => {
     const node = locationNode(shop.node);
-    return `<button type="button" class="store-dir-card ${isMine ? 'is-mine' : ''}" data-open-shop="${shop.id}">
-      <div class="store-dir-top">
-        ${tile('Store')}
-        <span class="badge ${isMine ? 'in' : 'unknown'}">${isMine ? 'Your store' : safe(shop.category)}</span>
-      </div>
-      <div>
-        <h3>${safe(shop.name)}</h3>
-        <p class="store-dir-loc">${icon('MapPin')} ${safe(node ? `${node.name}, ${node.area}` : 'Lahore')}</p>
-      </div>
-      <div class="store-dir-foot">
-        <span>Manage inventory</span>
-        ${icon('ArrowRight')}
+    return `<button type="button" class="store-dir-card ${isMine ? 'is-mine' : ''}" data-open-shop="${shop.id}" data-shop-name="${safe(shop.name)}" data-shop-area="${safe(node?.area || 'Lahore')}" data-shop-cat="${safe(shop.category)}">
+      <div class="store-dir-inner">
+        <span class="cat-glare" aria-hidden="true"></span>
+        <div class="store-dir-top">
+          ${tile('Store')}
+          <span class="badge ${isMine ? 'in' : 'unknown'}">${isMine ? 'Your store' : safe(shop.category)}</span>
+        </div>
+        <div>
+          <h3>${safe(shop.name)}</h3>
+          <p class="store-dir-loc">${icon('MapPin')} ${safe(node ? `${node.name}, ${node.area}` : 'Lahore')}</p>
+        </div>
+        <div class="store-dir-foot">
+          <span>Manage inventory</span>
+          ${icon('ArrowRight')}
+        </div>
       </div>
     </button>`;
   };
@@ -1546,6 +1549,13 @@ function renderSellerLobby() {
         <span class="lobby-count" id="lobby-count">Showing ${filteredShops.length} of ${data.shops.length} stores</span>
       </div>
 
+      ${filteredShops.length ? `<div class="areas-3d-banner" style="margin-top:14px">
+        <div class="areas-3d-stage" id="seller-stores-3d-stage" aria-hidden="true"></div>
+        <div class="areas-3d-hud">
+          <span class="areas-3d-pill"><span class="eyebrow-dot"></span> <span id="seller-stores-3d-label">Live 3D Store Network · Drag to orbit or hover any shop</span></span>
+        </div>
+      </div>` : ''}
+
       <div class="store-dir-grid" id="store-dir-grid" style="margin-top:14px">
         ${filteredShops.length
           ? filteredShops.slice(0, 36).map(s => storeCardHtml(s, myIds.has(s.id))).join('')
@@ -1555,14 +1565,47 @@ function renderSellerLobby() {
     </section>
   </div>`;
 
+  const store3dLabel = document.querySelector('#seller-stores-3d-label');
+  const defaultStore3dLabel = 'Live 3D Store Network · Drag to orbit or hover any shop';
   document.querySelector('#lobby-register-shop').addEventListener('click', () => openShop());
-  app.querySelectorAll('[data-open-shop]').forEach(btn => btn.addEventListener('click', () => {
-    const id = Number(btn.dataset.openShop);
-    seller.query = '';
-    seller.status = '';
-    seller.category = '';
-    loadSeller(id, navigation);
-  }));
+  app.querySelectorAll('[data-open-shop]').forEach(btn => {
+    const inner = btn.querySelector('.store-dir-inner') || btn;
+    const glare = btn.querySelector('.cat-glare');
+    btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.openShop);
+      seller.query = '';
+      seller.status = '';
+      seller.category = '';
+      loadSeller(id, navigation);
+    });
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      btn.addEventListener('pointermove', e => {
+        if (e.pointerType === 'touch') return;
+        const r = btn.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
+        const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
+        btn.classList.add('is-tilting');
+        inner.style.transform = `perspective(950px) translateY(-3px) rotateX(${(-ny * 6).toFixed(2)}deg) rotateY(${(nx * 7.5).toFixed(2)}deg)`;
+        if (glare) {
+          glare.style.setProperty('--gx', `${((nx + 1) * 50).toFixed(1)}%`);
+          glare.style.setProperty('--gy', `${((ny + 1) * 50).toFixed(1)}%`);
+          glare.style.opacity = '1';
+        }
+      }, { passive: true });
+      btn.addEventListener('pointerenter', () => {
+        areas3D?.focusArea?.(btn.dataset.shopName);
+        if (store3dLabel) store3dLabel.textContent = `${btn.dataset.shopName} · ${btn.dataset.shopArea} · ${btn.dataset.shopCat}`;
+      });
+      btn.addEventListener('pointerleave', () => {
+        btn.classList.remove('is-tilting');
+        inner.style.transform = '';
+        if (glare) glare.style.opacity = '0';
+        areas3D?.focusArea?.(null);
+        if (store3dLabel) store3dLabel.textContent = defaultStore3dLabel;
+      });
+    }
+  });
   document.querySelector('#lobby-search').addEventListener('input', event => {
     seller.lobbyQuery = event.target.value;
     renderSellerLobby();
@@ -1575,9 +1618,19 @@ function renderSellerLobby() {
   });
   activePage3D?.dispose?.();
   activePage3D = mountSellerPrism3D(document.querySelector('#seller-prism-3d'));
+  areas3D?.dispose?.();
+  const store3dPts = filteredShops.slice(0, 24).map(s => {
+    const n = locationNode(s.node);
+    return n ? { area: s.name, lat: n.lat, lng: n.lng, count: myIds.has(s.id) ? 6 : 3 } : null;
+  }).filter(Boolean);
+  areas3D = store3dPts.length
+    ? mountAreasShowcase3D(document.querySelector('#seller-stores-3d-stage'), store3dPts)
+    : null;
 }
 
 function renderSeller(skipHeroAnim = false) {
+  areas3D?.dispose?.();
+  areas3D = null;
   const inventory = seller.data;
   const rows = inventory?.rows ?? [];
   const shop = inventory?.shop;
