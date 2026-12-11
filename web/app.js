@@ -2608,6 +2608,8 @@ function renderHeader(role) {
     document.querySelector('#header-orders-btn').addEventListener('click', openMyOrdersModal);
     document.querySelector('#theme-toggle').addEventListener('click', toggleTheme);
   }
+  const trackBtn = document.querySelector('#header-orders-btn');
+  if (trackBtn) trackBtn.hidden = role === 'seller';
   updateHeaderOrdersBadge();
 }
 
