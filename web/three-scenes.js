@@ -1592,30 +1592,48 @@ export function mountAreasShowcase3D(container, areas = []) {
 
     const disposables = [];
 
-    // Illuminated 3D Lahore topographic base grid
-    const plateGeo = new THREE.PlaneGeometry(11.6, 6.8);
-    const plateMat = new THREE.MeshStandardMaterial({
-      color: isDark() ? 0x07211a : 0x0b362b,
-      roughness: 0.8,
-      metalness: 0.2,
+    // Illuminated 3D Lahore topographic architectural plinth + double-bevel glass plate
+    const plateGeo = new THREE.BoxGeometry(11.8, 0.16, 7.0);
+    const plateMat = new THREE.MeshPhysicalMaterial({
+      color: isDark() ? 0x062019 : 0x093127,
+      emissive: 0x041812,
+      emissiveIntensity: 0.6,
+      roughness: 0.28,
+      metalness: 0.35,
+      clearcoat: 0.85,
       transparent: true,
-      opacity: isDark() ? 0.65 : 0.86,
+      opacity: isDark() ? 0.78 : 0.92,
     });
     const plate = new THREE.Mesh(plateGeo, plateMat);
-    plate.rotation.x = -Math.PI / 2;
-    plate.position.y = -0.02;
+    plate.position.y = -0.09;
     stage.add(plate);
 
-    const borderGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(11.6, 0.04, 6.8));
-    const borderMat = new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.45 });
-    stage.add(new THREE.LineSegments(borderGeo, borderMat));
+    const borderGeo = new THREE.EdgesGeometry(plateGeo);
+    const borderMat = new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.65 });
+    const border = new THREE.LineSegments(borderGeo, borderMat);
+    border.position.y = -0.09;
+    stage.add(border);
 
-    const grid = new THREE.GridHelper(11.2, 16, 0x10b981, 0x0d4a3a);
-    grid.scale.z = 6.4 / 11.2;
+    const grid = new THREE.GridHelper(11.4, 18, 0x10b981, 0x0d4a3a);
+    grid.scale.z = 6.6 / 11.4;
+    grid.position.y = 0.005;
     grid.material.transparent = true;
-    grid.material.opacity = 0.38;
+    grid.material.opacity = 0.44;
     stage.add(grid);
-    disposables.push(plateGeo, plateMat, borderGeo, borderMat);
+
+    // Subtle sweeping central sonar wave across the 3D map plate
+    const sonarGeo = new THREE.RingGeometry(0.4, 0.48, 64);
+    const sonarMat = new THREE.MeshBasicMaterial({
+      color: 0x34d399,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.45,
+    });
+    const sonarRing = new THREE.Mesh(sonarGeo, sonarMat);
+    sonarRing.rotation.x = -Math.PI / 2;
+    sonarRing.position.y = 0.015;
+    stage.add(sonarRing);
+    disposables.push(plateGeo, plateMat, borderGeo, borderMat, sonarGeo, sonarMat);
 
     // Normalize real Lahore GPS coordinates into 3D stage coordinates
     const valid = areas.filter(a => Number.isFinite(a.lat) && Number.isFinite(a.lng));
@@ -1626,42 +1644,58 @@ export function mountAreasShowcase3D(container, areas = []) {
     const spanLat = Math.max(0.01, maxLat - minLat);
     const spanLng = Math.max(0.01, maxLng - minLng);
 
-    const stemGeo = new THREE.CylinderGeometry(0.032, 0.055, 1, 10);
-    const gemGeo = new THREE.OctahedronGeometry(0.22, 0);
-    const haloGeo = new THREE.RingGeometry(0.26, 0.34, 32);
-    disposables.push(stemGeo, gemGeo, haloGeo);
+    const stemGeo = new THREE.CylinderGeometry(0.036, 0.072, 1, 10);
+    const gemGeo = new THREE.OctahedronGeometry(0.24, 0);
+    const crownRingGeo = new THREE.TorusGeometry(0.32, 0.018, 8, 32);
+    const haloGeo = new THREE.RingGeometry(0.28, 0.38, 32);
+    disposables.push(stemGeo, gemGeo, crownRingGeo, haloGeo);
 
     const beacons = valid.map((a, idx) => {
-      const nx = ((a.lng - minLng) / spanLng - 0.5) * 8.6;
-      const nz = (0.5 - (a.lat - minLat) / spanLat) * 4.6;
-      const h = 0.65 + Math.min(0.85, (a.count || 3) * 0.14);
+      const nx = valid.length === 1 ? 0 : ((a.lng - minLng) / spanLng - 0.5) * 8.8;
+      const nz = valid.length === 1 ? 0 : (0.5 - (a.lat - minLat) / spanLat) * 4.8;
+      const isFeatured = Boolean(a.featured);
+      const h = (isFeatured ? 1.35 : 0.68) + Math.min(0.85, (a.count || 3) * 0.12);
 
       const g = new THREE.Group();
       g.position.set(nx, 0, nz);
 
-      const stemMat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.72 });
+      const stemMat = new THREE.MeshBasicMaterial({
+        color: isFeatured ? 0xfbbf24 : 0x34d399,
+        transparent: true,
+        opacity: isFeatured ? 0.92 : 0.76,
+      });
       const stem = new THREE.Mesh(stemGeo, stemMat);
       stem.scale.y = h;
       stem.position.y = h * 0.5;
       g.add(stem);
 
       const gemMat = new THREE.MeshPhysicalMaterial({
-        color: 0x34d399,
-        emissive: 0x0f6b56,
-        emissiveIntensity: 0.75,
-        roughness: 0.16,
-        metalness: 0.28,
+        color: isFeatured ? 0xfcd34d : 0x34d399,
+        emissive: isFeatured ? 0xd97706 : 0x0f6b56,
+        emissiveIntensity: isFeatured ? 0.95 : 0.78,
+        roughness: 0.14,
+        metalness: 0.3,
         clearcoat: 1,
       });
       const gem = new THREE.Mesh(gemGeo, gemMat);
-      gem.position.y = h + 0.24;
+      gem.position.y = h + 0.28;
       g.add(gem);
 
+      const cRingMat = new THREE.MeshBasicMaterial({
+        color: isFeatured ? 0xfef08a : 0x6ee7b7,
+        transparent: true,
+        opacity: isFeatured ? 0.9 : 0.52,
+      });
+      const cRing = new THREE.Mesh(crownRingGeo, cRingMat);
+      cRing.rotation.x = Math.PI * 0.45;
+      cRing.position.y = h + 0.28;
+      g.add(cRing);
+
       const haloMat = new THREE.MeshBasicMaterial({
-        color: 0x6ee7b7,
+        color: isFeatured ? 0xfbbf24 : 0x6ee7b7,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.55,
+        opacity: isFeatured ? 0.85 : 0.55,
       });
       const halo = new THREE.Mesh(haloGeo, haloMat);
       halo.rotation.x = -Math.PI / 2;
@@ -1669,9 +1703,10 @@ export function mountAreasShowcase3D(container, areas = []) {
       g.add(halo);
 
       stage.add(g);
-      disposables.push(stemMat, gemMat, haloMat);
+      disposables.push(stemMat, gemMat, cRingMat, haloMat);
       return {
         area: a.area,
+        featured: isFeatured,
         x: nx,
         z: nz,
         baseH: h,
@@ -1680,18 +1715,41 @@ export function mountAreasShowcase3D(container, areas = []) {
         stemMat,
         gem,
         gemMat,
+        cRing,
+        cRingMat,
         halo,
         haloMat,
         phase: idx * 0.65,
       };
     });
 
-    // Connect each neighborhood to its 2 nearest neighbors with glowing arcs + light pulses
+    // Floating atmospheric light motes above the 3D map
+    const moteCount = width < 560 ? 28 : 48;
+    const motePos = new Float32Array(moteCount * 3);
+    for (let i = 0; i < moteCount; i++) {
+      motePos[i * 3] = (Math.random() - 0.5) * 11;
+      motePos[i * 3 + 1] = 0.25 + Math.random() * 2.8;
+      motePos[i * 3 + 2] = (Math.random() - 0.5) * 6.4;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    const moteMat = new THREE.PointsMaterial({
+      color: 0xa7f3d0,
+      size: 0.065,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+    });
+    const motes = new THREE.Points(moteGeo, moteMat);
+    stage.add(motes);
+    disposables.push(moteGeo, moteMat);
+
+    // Connect each neighborhood/store to its 2 nearest neighbors with glowing arcs + light pulses
     const edgesSeen = new Set();
     const pulses = [];
-    const pulseGeo = new THREE.SphereGeometry(0.068, 10, 10);
+    const pulseGeo = new THREE.SphereGeometry(0.075, 10, 10);
     const pulseMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    const arcMat = new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.36 });
+    const arcMat = new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.44 });
     disposables.push(pulseGeo, pulseMat, arcMat);
 
     beacons.forEach((b, i) => {
@@ -1706,24 +1764,24 @@ export function mountAreasShowcase3D(container, areas = []) {
         if (edgesSeen.has(key)) continue;
         edgesSeen.add(key);
         const o = beacons[j];
-        const p0 = new THREE.Vector3(b.x, b.baseH + 0.2, b.z);
-        const p2 = new THREE.Vector3(o.x, o.baseH + 0.2, o.z);
-        const mid = new THREE.Vector3((b.x + o.x) * 0.5, Math.max(b.baseH, o.baseH) + 0.9, (b.z + o.z) * 0.5);
+        const p0 = new THREE.Vector3(b.x, b.baseH + 0.24, b.z);
+        const p2 = new THREE.Vector3(o.x, o.baseH + 0.24, o.z);
+        const mid = new THREE.Vector3((b.x + o.x) * 0.5, Math.max(b.baseH, o.baseH) + 1.05, (b.z + o.z) * 0.5);
         const curve = new THREE.QuadraticBezierCurve3(p0, mid, p2);
-        const lGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24));
+        const lGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(28));
         disposables.push(lGeo);
         stage.add(new THREE.Line(lGeo, arcMat));
 
-        if (pulses.length < 10) {
+        if (pulses.length < 14) {
           const dot = new THREE.Mesh(pulseGeo, pulseMat);
           stage.add(dot);
-          pulses.push({ dot, curve, offset: pulses.length * 0.11, speed: 0.26 + (pulses.length % 3) * 0.05 });
+          pulses.push({ dot, curve, offset: pulses.length * 0.09, speed: 0.28 + (pulses.length % 3) * 0.05 });
         }
       }
     });
 
-    // Focus radar ring that jumps to whichever neighborhood card is hovered/selected
-    const focusRingGeo = new THREE.RingGeometry(0.42, 0.52, 48);
+    // Focus radar ring that jumps to whichever card is hovered/selected
+    const focusRingGeo = new THREE.RingGeometry(0.45, 0.56, 48);
     const focusRingMat = new THREE.MeshBasicMaterial({
       color: 0xfbbf24,
       side: THREE.DoubleSide,
@@ -1736,22 +1794,27 @@ export function mountAreasShowcase3D(container, areas = []) {
     stage.add(focusRing);
     disposables.push(focusRingGeo, focusRingMat);
 
-    // Smooth mouse drag + mobile horizontal touch-swipe to orbit
+    // Smooth mouse drag (orbit + subtle pitch tilt) & mobile horizontal touch-swipe
     let dragging = false;
     let lastX = 0;
+    let lastY = 0;
     let orbitVel = 0;
-    let targetYaw = 0;
+    let pitchOffset = 0;
     const onDown = e => {
       if (e.pointerType === 'touch') return;
       dragging = true;
       lastX = e.clientX;
+      lastY = e.clientY;
     };
     const onMove = e => {
       if (!dragging || e.pointerType === 'touch') return;
       const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
       lastX = e.clientX;
-      orbitVel = dx * 0.006;
+      lastY = e.clientY;
+      orbitVel = dx * 0.0065;
       stage.rotation.y += orbitVel;
+      pitchOffset = Math.max(-0.22, Math.min(0.22, pitchOffset + dy * 0.0025));
     };
     const onUp = () => { dragging = false; };
 
@@ -1772,7 +1835,7 @@ export function mountAreasShowcase3D(container, areas = []) {
         e.preventDefault();
         const dx = t.clientX - touchLastX;
         touchLastX = t.clientX;
-        orbitVel = dx * 0.007;
+        orbitVel = dx * 0.0075;
         stage.rotation.y += orbitVel;
       }
     };
@@ -1819,22 +1882,34 @@ export function mountAreasShowcase3D(container, areas = []) {
       const t = now * 0.001;
       if (!dragging) {
         orbitVel *= 0.93;
-        stage.rotation.y += 0.002 + orbitVel;
+        pitchOffset *= 0.95;
+        stage.rotation.y += 0.0022 + orbitVel;
       }
+      stage.rotation.x += (pitchOffset - stage.rotation.x) * 0.1;
+
+      // Central sonar wave pulse
+      const sp = (t * 0.36) % 1;
+      sonarRing.scale.setScalar(0.5 + sp * 9.5);
+      sonarMat.opacity = (1 - sp) * 0.38;
 
       let activeBeacon = null;
       for (const b of beacons) {
-        const isHot = focusedName && b.area === focusedName;
+        const isHot = (focusedName && b.area === focusedName);
+        const isGold = isHot || b.featured;
         if (isHot) activeBeacon = b;
-        b.gemMat.color.lerp(isHot ? goldCol : emeraldCol, 0.12);
-        b.gemMat.emissive.lerp(isHot ? goldEm : emeraldEm, 0.12);
-        b.stemMat.color.lerp(isHot ? goldCol : emeraldCol, 0.12);
-        b.haloMat.color.lerp(isHot ? goldCol : emeraldCol, 0.12);
+        b.gemMat.color.lerp(isGold ? goldCol : emeraldCol, 0.12);
+        b.gemMat.emissive.lerp(isGold ? goldEm : emeraldEm, 0.12);
+        b.stemMat.color.lerp(isGold ? goldCol : emeraldCol, 0.12);
+        b.haloMat.color.lerp(isGold ? goldCol : emeraldCol, 0.12);
+        b.cRingMat.color.lerp(isGold ? goldCol : emeraldCol, 0.12);
 
-        const targetScale = isHot ? 1.55 : 1.0;
+        const targetScale = isHot ? 1.55 : (b.featured ? 1.28 : 1.0);
         b.gem.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.14);
-        b.gem.position.y = b.baseH + (isHot ? 0.52 : 0.24) + Math.sin(t * 2.4 + b.phase) * 0.07;
-        b.gem.rotation.y = t * (isHot ? 2.6 : 1.1) + b.phase;
+        const gy = b.baseH + (isHot ? 0.56 : 0.28) + Math.sin(t * 2.4 + b.phase) * 0.07;
+        b.gem.position.y = gy;
+        b.gem.rotation.y = t * (isHot ? 2.6 : 1.2) + b.phase;
+        b.cRing.position.y = gy;
+        b.cRing.rotation.z = -t * (isHot ? 2.8 : 1.3) + b.phase;
       }
 
       if (activeBeacon) {
@@ -1852,7 +1927,15 @@ export function mountAreasShowcase3D(container, areas = []) {
         pl.dot.position.copy(pl.curve.getPoint(u));
       }
 
-      camera.lookAt(0, 0.2, 0);
+      // Gentle rising ambient fireflies
+      const arr = moteGeo.attributes.position.array;
+      for (let i = 0; i < moteCount; i++) {
+        arr[i * 3 + 1] += 0.0038;
+        if (arr[i * 3 + 1] > 3.2) arr[i * 3 + 1] = 0.25;
+      }
+      moteGeo.attributes.position.needsUpdate = true;
+
+      camera.lookAt(0, 0.25, 0);
       renderer.render(scene, camera);
     }
     rafId = requestAnimationFrame(animate);

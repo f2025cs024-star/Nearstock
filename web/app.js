@@ -1478,6 +1478,10 @@ function renderSellerLobby() {
   });
 
   const myShops = data.shops.filter(s => myIds.has(s.id));
+  const prioritizedShops = [
+    ...filteredShops.filter(s => myIds.has(s.id)),
+    ...filteredShops.filter(s => !myIds.has(s.id)).reverse(),
+  ];
   const storeCardHtml = (shop, isMine = false) => {
     const node = locationNode(shop.node);
     return `<button type="button" class="store-dir-card ${isMine ? 'is-mine' : ''}" data-open-shop="${shop.id}" data-shop-name="${safe(shop.name)}" data-shop-area="${safe(node?.area || 'Lahore')}" data-shop-cat="${safe(shop.category)}">
@@ -1557,8 +1561,8 @@ function renderSellerLobby() {
       </div>` : ''}
 
       <div class="store-dir-grid" id="store-dir-grid" style="margin-top:14px">
-        ${filteredShops.length
-          ? filteredShops.slice(0, 36).map(s => storeCardHtml(s, myIds.has(s.id))).join('')
+        ${prioritizedShops.length
+          ? prioritizedShops.slice(0, 36).map(s => storeCardHtml(s, myIds.has(s.id))).join('')
           : `<div class="empty-state" style="grid-column:1/-1">${tile('Store')}<h3>No matching stores</h3><p>Try another area or register your own shop above.</p></div>`}
       </div>
       ${filteredShops.length > 36 ? `<p style="text-align:center;margin-top:14px;font-size:12.5px;color:var(--muted)">Showing first 36 stores — filter by area or search above to find a specific store.</p>` : ''}
@@ -1619,9 +1623,12 @@ function renderSellerLobby() {
   activePage3D?.dispose?.();
   activePage3D = mountSellerPrism3D(document.querySelector('#seller-prism-3d'));
   areas3D?.dispose?.();
-  const store3dPts = filteredShops.slice(0, 24).map(s => {
+  // Always prioritize user's registered & newest stores first so newly added shops appear immediately in gold!
+  const max3d = window.innerWidth <= 640 ? 24 : 36;
+  const store3dPts = prioritizedShops.slice(0, max3d).map(s => {
     const n = locationNode(s.node);
-    return n ? { area: s.name, lat: n.lat, lng: n.lng, count: myIds.has(s.id) ? 6 : 3 } : null;
+    const isMine = myIds.has(s.id);
+    return n ? { area: s.name, lat: n.lat, lng: n.lng, count: isMine ? 7 : 3, featured: isMine } : null;
   }).filter(Boolean);
   areas3D = store3dPts.length
     ? mountAreasShowcase3D(document.querySelector('#seller-stores-3d-stage'), store3dPts)
