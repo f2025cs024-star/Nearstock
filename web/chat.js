@@ -38,7 +38,6 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
         <div class="ai-head-copy">
           <div class="ai-head-title-row">
             <h2>NearStock AI</h2>
-            <span class="ai-engine-pill" id="ai-engine-pill">Open-Source AI</span>
           </div>
           <p id="ai-context-line">Live Lahore stock &amp; smart shop finder</p>
         </div>
@@ -73,7 +72,6 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
   const input = drawer.querySelector('#ai-input');
   const sendBtn = drawer.querySelector('#ai-send-btn');
   const micBtn = drawer.querySelector('#ai-mic-btn');
-  const enginePill = drawer.querySelector('#ai-engine-pill');
   const contextLine = drawer.querySelector('#ai-context-line');
 
   const history = [];
@@ -351,7 +349,6 @@ export function initAiAssistant({ getContext, onShowOnMap, onReserveCard, buildM
       clearInterval(thinkingStatusTimer);
       thinkingEl.remove();
 
-      if (payload.engine) enginePill.textContent = payload.engine;
       heroOrb.setMode('speaking');
       fabOrb.setMode('speaking');
       appendBubble('assistant', payload.reply || 'Here is what I found nearby.', {
